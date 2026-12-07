@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "e-rapot",
+  "main": "worker.ts",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "erapot-db",
+      "database_id": "TEMPEL_DATABASE_ID_ANDA_DI_SINI"
+    }
+  ]
+}
