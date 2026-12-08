@@ -93,7 +93,9 @@ export function strukturMapelRombel(db: DB, tahunId: string, rombelId: string): 
   // Mapel baru/baru ditugaskan ke rombel tetap dimasukkan ke struktur.
   // Untuk struktur tahun sebelumnya, mapel yang sudah tersimpan tetap dipertahankan
   // meskipun penugasan rombel saat ini telah berubah.
-  const tambahan = db.mapel
+  // Struktur yang sudah tersimpan menjadi sumber kebenaran untuk tahun/rombel tersebut.
+  // Daftar rombel lama hanya dipakai untuk membentuk struktur awal saat belum ada struktur tersimpan.
+  const tambahan = tersimpan ? [] : db.mapel
     .filter((m) => m.aktif && m.rombelIds.includes(rombelId) && !sudah.has(m.id))
     .sort((a, b) => a.urutan - b.urutan);
   if (tambahan.length) {
@@ -105,6 +107,11 @@ export function strukturMapelRombel(db: DB, tahunId: string, rombelId: string): 
     tujuan.mapelIds.push(...tambahan.map((m) => m.id));
   }
   return struktur;
+}
+
+export function mapelDalamRombel(db: DB, tahunId: string, rombelId: string): Mapel[] {
+  const ids = new Set(strukturMapelRombel(db, tahunId, rombelId).kelompok.flatMap((g) => g.mapelIds));
+  return db.mapel.filter((m) => m.aktif && ids.has(m.id)).sort((a, b) => a.urutan - b.urutan);
 }
 
 export function mapelSiswa(db: DB, siswa: Siswa, tahunId = db.aktif.tahunId): Mapel[] {
