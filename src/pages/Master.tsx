@@ -329,7 +329,7 @@ export function MapelPage() {
       <CrudPage<Mapel>
         judul="Data Mata Pelajaran" desk="Struktur mata pelajaran bebas diatur sesuai KOSP. Urutan menentukan urutan pada rapor." label="mata pelajaran"
         rows={urut} boleh={boleh} qAwal={params.q} teks={(m) => m.nama + m.kode} namaEkspor="mata-pelajaran"
-        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", Rombel tahun aktif: db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join("; ") }))}
+        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", "Rombel tahun aktif": db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join("; ") }))}
         baru={() => ({ id: "", kode: "", nama: "", kelompok: db.kelompok[0]?.id ?? "", urutan: db.mapel.length + 1, jam: 2, aktif: true, rombelIds: [], pengampu: {}, pilihan: false, siswaIds: [] })}
         fields={[
           { key: "kode", label: "Kode", wajib: true }, { key: "nama", label: "Nama mata pelajaran", wajib: true },
