@@ -360,7 +360,7 @@ export function MapelPage() {
             for (const rid of m.rombelIds) {
               if ((v.pengampu ?? {})[rid]) m.pengampu[rid] = (v.pengampu ?? {})[rid];
             }
-            if (baru) d.mapel.push({ ...m, id: uid() }); else d.mapel = d.mapel.map((x) => (x.id === m.id ? m : x));
+            if (baru) { m.id = uid(); d.mapel.push({ ...m }); } else d.mapel = d.mapel.map((x) => (x.id === m.id ? m : x));
             // rombelIds dipertahankan sebagai data kompatibilitas; keanggotaan tahun aktif
             // dikelola melalui Struktur Kurikulum dan tidak dihapus dari sana saat form master disimpan.
             for (const rid of m.rombelIds) {
