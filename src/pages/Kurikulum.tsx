@@ -3,7 +3,7 @@ import { useApp } from "../store";
 import { Badge, Btn, BukaFile, Card, Catatan, CrudPage, Modal, PageHead, Sel, Table, Tabs, opsi } from "../components/ui";
 import { CP, Kelompok, Kokurikuler as KokT, Semester, SEMESTERS, TP, faseDari, k, uid } from "../types";
 import { bacaTabel, eksporCSV } from "../lib/io";
-import { buatStrukturMapelRombel, rombelNama, strukturMapelRombel, siswaAktifRombel } from "../lib/calc";
+import { buatStrukturMapelRombel, mapelDalamRombel, rombelNama, strukturMapelRombel, siswaAktifRombel } from "../lib/calc";
 
 /* ============ Struktur Kurikulum ============ */
 export function Struktur() {
