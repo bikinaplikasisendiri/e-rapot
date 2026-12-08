@@ -82,7 +82,7 @@ export function Provider({ children }: { children: ReactNode }) {
   const simpanBerjalan = useRef<Promise<boolean> | null>(null);
 
   // Muat database utama hanya dari Cloudflare D1.
-// D1 kosong atau gagal tidak boleh diganti dengan data DEMO.
+// D1 kosong atau gagal tidak boleh diganti dengan data contoh.
   useEffect(() => {
     let aktif = true;
 
@@ -95,7 +95,7 @@ export function Provider({ children }: { children: ReactNode }) {
         setMuatError(
           "Database sekolah tidak dapat dibaca dari Cloudflare D1. " +
           hasil.pesan +
-          " Data DEMO tidak dimuat untuk melindungi data sekolah. Periksa koneksi dan konfigurasi server."
+          " Tidak ada data pengganti yang dimuat untuk melindungi data sekolah. Periksa koneksi dan konfigurasi server."
         );
         setSimpan("peringatan");
         return;
@@ -104,7 +104,7 @@ export function Provider({ children }: { children: ReactNode }) {
       if (hasil.status === "kosong") {
         setMuatError(
           "Database utama Cloudflare D1 belum berisi data sekolah. " +
-          "Data DEMO tidak dimuat dan tidak ada data yang ditulis."
+          "Tidak ada data pengganti yang dimuat dan tidak ada data yang ditulis."
         );
         setSimpan("peringatan");
         return;
@@ -331,11 +331,6 @@ function Login({ db, onLogin }: { db: DB; onLogin: (u: User) => void }) {
         <input type="password" value={pin} onChange={(e) => setPin(e.target.value)} className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-navy-800" />
         {err && <p className="mb-3 text-sm text-red-600">{err}</p>}
         <button className="w-full rounded-lg bg-navy-900 py-2.5 font-semibold text-white hover:bg-navy-800">Masuk</button>
-        {db.pengaturan.demoDimuat && (
-          <div className="mt-5 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-            <b>Akun DEMO</b> (PIN bawaan <b>1234</b>): <code>admin</code>, <code>kepsek</code>, <code>waka</code>, <code>guru1</code> … <code>guru8</code>. Guru 1–4 juga wali kelas X-A, X-B, XI-A, XII-A. Segera ganti PIN di Pengaturan › Hak Akses.
-          </div>
-        )}
         <p className="mt-4 text-center text-xs text-slate-400">Berjalan offline · data tersimpan di perangkat ini</p>
       </form>
     </div>

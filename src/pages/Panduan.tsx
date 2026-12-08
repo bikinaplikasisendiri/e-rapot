@@ -15,7 +15,7 @@ export function Panduan() {
       <Bagian judul="1. Panduan Penggunaan Aplikasi" buka>
         <ul>
           <li>Buka <code>index.html</code> di browser (Chrome/Edge/Firefox terbaru). Tidak perlu internet, server, atau instalasi.</li>
-          <li>Masuk dengan akun lokal. Akun DEMO: <code>admin</code>, <code>kepsek</code>, <code>waka</code>, <code>guru1…guru8</code> dengan PIN <b>1234</b> — segera ganti (tombol “PIN” di header atau Pengaturan › Hak Akses).</li>
+          <li>Masuk menggunakan akun dan PIN yang diberikan oleh Administrator sekolah.</li>
           <li>Pilih <b>Tahun Pelajaran</b> dan <b>Semester</b> di header. Seluruh data nilai, kehadiran, dan rapor terpisah per periode.</li>
           <li>Sidebar dapat diperkecil. Pencarian global di header mencari peserta didik, guru, dan mata pelajaran.</li>
           <li>Indikator “Tersimpan” di header menunjukkan data sudah masuk ke penyimpanan lokal (IndexedDB).</li>

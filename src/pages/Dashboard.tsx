@@ -50,9 +50,8 @@ export function Dashboard() {
       <div className="mb-5 rounded-2xl bg-gradient-to-r from-navy-900 to-navy-700 p-5 text-white shadow">
         <div className="text-sm text-gold">Selamat datang, {user.nama}</div>
         <h1 className="text-xl font-extrabold sm:text-2xl">Dashboard E-Rapor {db.sekolah.nama}</h1>
-        <p className="text-sm text-slate-200">{NAMA_ROLE[user.role]} · Tahun Pelajaran {db.tahun.find((t) => t.id === year)?.nama} · Semester {sem}{db.pengaturan.demoDimuat && " · ⚠ Data DEMO"}</p>
+        <p className="text-sm text-slate-200">{NAMA_ROLE[user.role]} · Tahun Pelajaran {db.tahun.find((t) => t.id === year)?.nama} · Semester {sem}</p>
       </div>
-      {db.pengaturan.demoDimuat && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Aplikasi berisi <b>data contoh DEMO</b>. Setelah mencoba, kosongkan di Pengaturan › Pengaturan Aplikasi lalu isi data sekolah Anda. Lakukan Backup berkala.</div>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat ikon="🧑‍🎓" label="Peserta didik aktif" nilai={D.aktif.length} sub={`X: ${D.tingkat("X")} · XI: ${D.tingkat("XI")} · XII: ${D.tingkat("XII")}`} />
         <Stat ikon="👨‍🏫" label="Guru" nilai={db.guru.length} warna="bg-emerald-600" />
