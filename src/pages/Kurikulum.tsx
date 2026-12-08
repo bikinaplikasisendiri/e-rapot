@@ -14,7 +14,7 @@ export function Struktur() {
   const [seret, setSeret] = useState("");
   const [mp, setMp] = useState(db.mapel.find((m) => m.pilihan)?.id ?? "");
   const boleh = can("kurikulum");
-  const pilihan = db.mapel.filter((m) => m.pilihan);
+  const pilihan = db.mapel.filter((m) => m.pilihan && db.rombel.some((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)));
   const mapelPil = db.mapel.find((m) => m.id === mp);
 
   return (
@@ -31,7 +31,7 @@ export function Struktur() {
             <Btn v="ghost" disabled={!boleh || !rombelId || !salinDari} onClick={async () => {
               const sumber = strukturMapelRombel(db, year, salinDari);
               const mapelTujuan = new Set(db.mapel.filter((m) => m.aktif).map((m) => m.id));
-              if (!(await konfirm(`Salin kelompok dan urutan dari ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}? Mapel yang tidak diikuti rombel tujuan akan dilewati.`))) return;
+              if (!(await konfirm(`Salin kelompok dan urutan dari ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}? Mapel aktif dari struktur sumber akan disalin; sesuaikan kembali daftar mapel rombel tujuan.`))) return;
               update((d) => {
                 const salinan = { id: `${year}|${rombelId}`, tahunId: year, rombelId, kelompok: sumber.kelompok.map((g) => ({ ...g, mapelIds: g.mapelIds.filter((id) => mapelTujuan.has(id)) })) };
                 const i = d.strukturMapel.findIndex((x) => x.tahunId === year && x.rombelId === rombelId);
@@ -43,6 +43,8 @@ export function Struktur() {
             const st = strukturMapelRombel(db, year, rombelId);
             const mapelHistoris = new Set(st.kelompok.flatMap((g) => g.mapelIds));
             const daftarMapel = db.mapel.filter((m) => m.aktif || mapelHistoris.has(m.id));
+            const mapelTerpasang = new Set(st.kelompok.flatMap((g) => g.mapelIds));
+            const daftarTerpasang = daftarMapel.filter((m) => mapelTerpasang.has(m.id));
             const byId = new Map(daftarMapel.map((m) => [m.id, m]));
             const simpanStruktur = (aksi: (x: ReturnType<typeof strukturMapelRombel>) => void, log: string) => {
               const berhasil = update((d) => {
@@ -66,7 +68,7 @@ export function Struktur() {
             }, "Keluarkan mapel dari struktur rombel");
             return <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div><b className="text-navy-900">Struktur {rombelNama(db, rombelId)}</b><p className="text-xs text-slate-500">Tahun pelajaran {db.tahun.find((t) => t.id === year)?.nama ?? year} · {daftarMapel.length} mapel · {daftarMapel.filter((m) => !m.pilihan).reduce((n, m) => n + m.jam, 0)} JP wajib/minggu. Susunan ini tidak mengubah data penilaian.</p></div>
+                <div><b className="text-navy-900">Struktur {rombelNama(db, rombelId)}</b><p className="text-xs text-slate-500">Tahun pelajaran {db.tahun.find((t) => t.id === year)?.nama ?? year} · {daftarTerpasang.length} mapel · {daftarTerpasang.filter((m) => !m.pilihan).reduce((n, m) => n + m.jam, 0)} JP wajib/minggu. Susunan ini tidak mengubah data penilaian.</p></div>
                 <Btn disabled={!boleh} onClick={() => {
                   const nama = window.prompt("Nama kelompok mata pelajaran baru:");
                   if (!nama?.trim()) return;
@@ -103,7 +105,7 @@ export function Struktur() {
           { key: "kelas", label: "Kelas", render: (r) => (r.fase === "E" ? "X" : "XI dan XII") },
           { key: "rombel", label: "Rombel", render: (r) => db.rombel.filter((x) => x.fase === r.fase).map((x) => x.nama).join(", ") || "-" },
           { key: "siswa", label: "Peserta didik aktif", render: (r) => db.siswa.filter((s) => s.status === "Aktif" && db.rombel.find((x) => x.id === s.rombelId)?.fase === r.fase).length },
-          { key: "mapel", label: "Mata pelajaran", render: (r) => db.mapel.filter((m) => m.aktif && m.rombelIds.some((id) => db.rombel.find((x) => x.id === id)?.fase === r.fase)).length },
+          { key: "mapel", label: "Mata pelajaran", render: (r) => db.rombel.filter((rb) => rb.fase === r.fase).reduce((n, rb) => n + mapelDalamRombel(db, year, rb.id).length, 0) },
         ]} />
       )}
       {tab === "kelompok" && (
@@ -121,7 +123,7 @@ export function Struktur() {
           <Catatan w="biru">Muatan lokal dan mata pelajaran kekhasan sekolah (mis. Tahfidz, Bahasa Arab) dikelola sebagai mata pelajaran pada kelompoknya masing-masing.</Catatan>
           <Table rows={db.mapel.filter((m) => /lokal|khas|islam/i.test(db.kelompok.find((x) => x.id === m.kelompok)?.nama ?? ""))} cols={[
             { key: "nama", label: "Mata pelajaran" }, { key: "kel", label: "Kelompok", render: (m) => db.kelompok.find((x) => x.id === m.kelompok)?.nama }, { key: "jam", label: "JP" },
-            { key: "r", label: "Rombel", render: (m) => m.rombelIds.map((r) => rombelNama(db, r)).join(", ") },
+            { key: "r", label: "Rombel", render: (m) => db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join(", ") },
           ]} kosong="Belum ada mata pelajaran muatan lokal/kekhasan." />
           <div className="mt-3"><Btn v="gold" onClick={() => go("m-mapel")}>Tambah/ubah di Data Mata Pelajaran →</Btn></div>
         </div>
@@ -132,7 +134,7 @@ export function Struktur() {
             <>
               {!boleh && <Catatan w="biru">Hanya Admin dan Waka Kurikulum yang dapat mengatur peserta mata pelajaran pilihan.</Catatan>}
               <Sel label="Mata pelajaran pilihan" value={mp} onChange={setMp} opsi={opsi(pilihan, (m) => m.id, (m) => m.nama)} />
-              {mapelPil && mapelPil.rombelIds.map((rid) => (
+              {mapelPil && db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === mapelPil.id)).map((rb) => rb.id).map((rid) => (
                 <Card key={rid} className="mt-3" judul={`Rombel ${rombelNama(db, rid)}`}>
                   <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                     {siswaAktifRombel(db, rid).map((s) => (
@@ -175,7 +177,7 @@ export function CpTp({ mode }: { mode: "cp" | "tp" | "atp" }) {
       <CrudPage<CP>
         judul="Capaian Pembelajaran (CP)" desk="Masukkan CP sesuai dokumen kurikulum sekolah. Sistem tidak membuat CP otomatis." label="CP"
         rows={cps} boleh={boleh} teks={(c) => c.teks + c.elemen} filter={filterMapel} qAwal={params.q}
-        baru={() => ({ id: "", mapelId: mid, fase: m?.rombelIds.length ? db.rombel.find((r) => r.id === m.rombelIds[0])?.fase ?? "E" : "E", elemen: "", teks: "" })}
+        baru={() => ({ id: "", mapelId: mid, fase: rombelMapel?.fase ?? "E", elemen: "", teks: "" })}
         fields={[
           { key: "fase", label: "Fase", type: "select", wajib: true, opsi: [{ value: "E", label: "Fase E (Kelas X)" }, { value: "F", label: "Fase F (Kelas XI–XII)" }] },
           { key: "elemen", label: "Elemen/Sub-elemen" }, { key: "teks", label: "Capaian Pembelajaran", type: "textarea", wajib: true },
