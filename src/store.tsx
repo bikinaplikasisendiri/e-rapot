@@ -1,8 +1,8 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DB, Role, Semester, User, uid, nowISO } from "./types";
-import { dbDemo, dbKosong } from "./lib/seed";
-import { buatStrukturMapelRombel, hashPin } from "./lib/calc";
-import { kvGet, kvSet, lsGet, lsSet, ssGet, ssSet, modePenyimpanan } from "./lib/storage";
+import { dbKosong } from "./lib/seed";
+import { hashPin } from "./lib/calc";
+import { kvGetD1, kvSet, kvSetD1, lsGet, lsSet, ssGet, ssSet, modePenyimpanan } from "./lib/storage";
 
 export type Perm =
   | "master" | "kurikulum" | "bobot" | "komponen" | "tp" | "nilai" | "kunci" | "bukaKunci" | "manual" | "deskripsi" | "wali"
@@ -62,12 +62,6 @@ export function normalisasi(raw: Partial<DB>): DB {
   const base = dbKosong();
   const db = { ...base, ...raw, pengaturan: { ...base.pengaturan, ...(raw.pengaturan ?? {}) }, sekolah: { ...base.sekolah, ...(raw.sekolah ?? {}) } } as DB;
   db.strukturMapel = Array.isArray(raw.strukturMapel) ? raw.strukturMapel : [];
-  // Migrasi aman: data lama dibentuk menjadi struktur awal per rombel dan tahun.
-  for (const tahun of db.tahun) for (const rombel of db.rombel) {
-    if (!db.strukturMapel.some((x) => x.tahunId === tahun.id && x.rombelId === rombel.id)) {
-      db.strukturMapel.push(buatStrukturMapelRombel(db, tahun.id, rombel.id));
-    }
-  }
   return db;
 }
 
@@ -82,31 +76,109 @@ export function Provider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState("dashboard");
   const [params, setParams] = useState<Record<string, string>>({});
   const [simpan, setSimpan] = useState<Ctx["simpan"]>("tersimpan");
+  const [muatError, setMuatError] = useState<string | null>(null);
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  const simpanBerjalan = useRef<Promise<boolean> | null>(null);
 
-  // Muat dari penyimpanan lokal
+  // Muat database utama hanya dari Cloudflare D1.
+// D1 kosong atau gagal tidak boleh diganti dengan data DEMO.
   useEffect(() => {
+    let aktif = true;
+
     (async () => {
-      const s = await kvGet<Partial<DB>>("db");
-      const d = s ? normalisasi(s) : dbDemo();
-      dbRef.current = d; setDb(d);
-      setYear(d.aktif.tahunId); setSem(d.aktif.semester);
-      if (!s || d.strukturMapel.length !== (s.strukturMapel?.length ?? 0)) await kvSet("db", d);
+      const hasil = await kvGetD1<Partial<DB>>("db");
+
+      if (!aktif) return;
+
+      if (hasil.status === "gagal") {
+        setMuatError(
+          "Database sekolah tidak dapat dibaca dari Cloudflare D1. " +
+          hasil.pesan +
+          " Data DEMO tidak dimuat untuk melindungi data sekolah. Periksa koneksi dan konfigurasi server."
+        );
+        setSimpan("peringatan");
+        return;
+      }
+
+      if (hasil.status === "kosong") {
+        setMuatError(
+          "Database utama Cloudflare D1 belum berisi data sekolah. " +
+          "Data DEMO tidak dimuat dan tidak ada data yang ditulis."
+        );
+        setSimpan("peringatan");
+        return;
+      }
+
+      try {
+        const d = normalisasi(hasil.data);
+        dbRef.current = d;
+        setDb(d);
+        setYear(d.aktif.tahunId);
+        setSem(d.aktif.semester);
+      } catch {
+        setMuatError(
+          "Data dari Cloudflare D1 tidak dapat diproses. " +
+          "Data asli tidak diubah. Hubungi administrator."
+        );
+        setSimpan("peringatan");
+      }
     })();
+
+    return () => {
+      aktif = false;
+    };
   }, []);
 
-  const tulis = useCallback(async () => {
-    if (!dbRef.current) return;
-    const ok = await kvSet("db", dbRef.current);
-    setSimpan(ok ? "tersimpan" : "peringatan");
+  const tulis = useCallback(async (): Promise<boolean> => {
+    // Cegah dua permintaan penyimpanan utama berjalan bersamaan.
+    if (simpanBerjalan.current) {
+      return simpanBerjalan.current;
+    }
+
+    const proses = (async (): Promise<boolean> => {
+      while (true) {
+        const data = dbRef.current;
+        if (!data) return false;
+
+        const ok = await kvSetD1("db", data);
+
+        if (!ok) {
+          dirty.current = true;
+          setSimpan("peringatan");
+          return false;
+        }
+
+        // Jika ada perubahan selama proses penyimpanan,
+        // ulangi dengan data paling baru.
+        if (dbRef.current === data) {
+          dirty.current = false;
+          setSimpan("tersimpan");
+          return true;
+        }
+      }
+    })();
+
+    simpanBerjalan.current = proses;
+
+    try {
+      return await proses;
+    } finally {
+      if (simpanBerjalan.current === proses) {
+        simpanBerjalan.current = null;
+      }
+    }
   }, []);
 
   useEffect(() => {
     if (!db || !dirty.current) return;
+
     setSimpan("menyimpan");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { dirty.current = false; void tulis(); }, 350);
+
+    timer.current = window.setTimeout(() => {
+      void tulis();
+    }, 350);
   }, [db, tulis]);
 
   useEffect(() => {
@@ -176,8 +248,23 @@ export function Provider({ children }: { children: ReactNode }) {
   const go = useCallback((p: string, pr: Record<string, string> = {}) => { setPage(p); setParams(pr); window.scrollTo?.(0, 0); }, []);
 
   const logout = useCallback(() => { setUserId(null); ssSet("user", null); setPage("dashboard"); }, []);
-
-  if (!db) return <div className="flex min-h-screen items-center justify-center bg-navy-900 text-white">Memuat data lokal…</div>;
+  if (!db) return (
+    <div className="flex min-h-screen items-center justify-center bg-navy-900 p-6 text-white">
+      <div className="w-full max-w-xl rounded-xl border border-white/20 bg-white/10 p-6">
+        <h1 className="mb-3 text-xl font-bold">Database E-Rapor belum tersedia</h1>
+        <p className="whitespace-pre-line text-sm leading-6 text-white/90">
+          {muatError ?? "Sedang memuat database sekolah..."}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900"
+        >
+          Coba lagi
+        </button>
+      </div>
+    </div>
+  );
 
   const overlays = (
     <>
@@ -214,7 +301,7 @@ export function Provider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     db, user, year: year || db.aktif.tahunId, sem, setYear, setSem, can, update, toast, konfirm, page, params, go, simpan, mode: modePenyimpanan, logout, replaceDB,
-    simpanSekarang: async () => { dirty.current = false; await tulis(); },
+    simpanSekarang: async () => { await tulis(); },
   };
   return <C.Provider value={value}>{children}{overlays}</C.Provider>;
 }

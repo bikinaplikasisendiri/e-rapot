@@ -1,4 +1,4 @@
-// Penyimpanan utama: Cloudflare D1 (/api/sync) -> IndexedDB -> localStorage -> memori
+﻿// Penyimpanan utama: Cloudflare D1 (/api/sync) -> IndexedDB -> localStorage -> memori
 const NAMA = "erapor-sma-it-al-ghifari";
 const STORE = "kv";
 let dbp: Promise<IDBDatabase | null> | null = null;
@@ -179,4 +179,82 @@ export async function cadangInternal(db: unknown, label: string) {
   const slot = (Number(lsGet("preslot") ?? "0") + 1) % 3;
   lsSet("preslot", String(slot));
   await kvSet("pra-" + slot, { waktu: new Date().toISOString(), label, db });
+}
+
+// Pembacaan khusus database utama: hanya menerima data dari D1.
+export type HasilBacaD1<T> =
+  | { status: "ada"; data: T }
+  | { status: "kosong" }
+  | { status: "gagal"; pesan: string };
+
+export async function kvGetD1<T>(key: string): Promise<HasilBacaD1<T>> {
+  try {
+    const res = await fetch(`/api/sync?key=${encodeURIComponent(key)}`, {
+      cache: "no-store",
+    });
+
+    const contentType = res.headers.get("content-type") ?? "";
+
+    if (!res.ok || !contentType.includes("application/json")) {
+      return {
+        status: "gagal",
+        pesan: `D1 memberikan respons tidak valid (HTTP ${res.status}).`,
+      };
+    }
+
+    const text = await res.text();
+
+    if (text.trim() === "null") {
+      modePenyimpanan = "Cloudflare D1";
+      return { status: "kosong" };
+    }
+
+    if (!text.trim()) {
+      return { status: "gagal", pesan: "Respons D1 kosong." };
+    }
+
+    const data = JSON.parse(text) as T;
+    await simpanLokal(key, text);
+    modePenyimpanan = "Cloudflare D1";
+
+    return { status: "ada", data };
+  } catch {
+    return {
+      status: "gagal",
+      pesan: "D1 tidak dapat dihubungi atau mengembalikan data yang tidak valid.",
+    };
+  }
+}
+
+// Penyimpanan database utama: hanya berhasil jika Cloudflare D1 mengonfirmasi.
+export async function kvSetD1(key: string, val: unknown): Promise<boolean> {
+  try {
+    const body = JSON.stringify(val);
+
+    const res = await fetch(`/api/sync?key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+
+    const contentType = res.headers.get("content-type") ?? "";
+
+    if (!res.ok || !contentType.includes("application/json")) {
+      return false;
+    }
+
+    const hasil = await res.json() as { ok?: boolean };
+
+    if (hasil.ok !== true) {
+      return false;
+    }
+
+    // Cache lokal hanya diperbarui setelah D1 mengonfirmasi penyimpanan.
+    await simpanLokal(key, body);
+    modePenyimpanan = "Cloudflare D1";
+
+    return true;
+  } catch {
+    return false;
+  }
 }
