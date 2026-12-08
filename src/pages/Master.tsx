@@ -303,7 +303,7 @@ export function RombelPage() {
       }}
       onDelete={(r) => {
         if (db.siswa.some((s) => s.rombelId === r.id)) return update(() => "Rombel masih memiliki peserta didik. Pindahkan terlebih dahulu.");
-        update((d) => { d.rombel = d.rombel.filter((x) => x.id !== r.id); d.mapel.forEach((m) => { m.rombelIds = m.rombelIds.filter((x) => x !== r.id); delete m.pengampu[r.id]; }); }, { perm: "master", log: "Hapus rombel " + r.nama, ok: "Rombel dihapus." });
+        update((d) => { d.rombel = d.rombel.filter((x) => x.id !== r.id); d.strukturMapel = d.strukturMapel.filter((x) => x.rombelId !== r.id); d.mapel.forEach((m) => { m.rombelIds = m.rombelIds.filter((x) => x !== r.id); delete m.pengampu[r.id]; }); }, { perm: "master", log: "Hapus rombel " + r.nama, ok: "Rombel dihapus." });
       }}
     />
   );
@@ -311,7 +311,7 @@ export function RombelPage() {
 
 /* ============ Mata Pelajaran ============ */
 export function MapelPage() {
-  const { db, update, can, params } = useApp();
+  const { db, update, can, params, year } = useApp();
   const [peng, setPeng] = useState<Mapel | null>(null);
   const boleh = can("kurikulum");
   const kel = (id: string) => db.kelompok.find((x) => x.id === id);
@@ -332,14 +332,14 @@ export function MapelPage() {
         baru={() => ({ id: "", kode: "", nama: "", kelompok: db.kelompok[0]?.id ?? "", urutan: db.mapel.length + 1, jam: 2, aktif: true, rombelIds: [], pengampu: {}, pilihan: false, siswaIds: [] })}
         fields={[
           { key: "kode", label: "Kode", wajib: true }, { key: "nama", label: "Nama mata pelajaran", wajib: true },
-          { key: "kelompok", label: "Kelompok mata pelajaran", type: "select", wajib: true, opsi: opsi(db.kelompok, (x) => x.id, (x) => x.nama) },
+          { key: "kelompok", label: "Kelompok bawaan (untuk mapel baru/migrasi)", type: "select", wajib: true, opsi: opsi(db.kelompok, (x) => x.id, (x) => x.nama) },
           { key: "urutan", label: "Urutan di rapor", type: "number", min: 1 }, { key: "jam", label: "Alokasi jam pelajaran/minggu", type: "number", min: 0 },
           { key: "aktif", label: "Aktif", type: "checkbox" }, { key: "pilihan", label: "Mata pelajaran pilihan (peserta ditentukan per peserta didik)", type: "checkbox" },
           { key: "rombelIds", label: "Rombel yang mengikuti", type: "multi", wajib: true, opsi: opsi(db.rombel, (r) => r.id, (r) => r.nama) },
         ]}
         cols={[
           { key: "urutan", label: "No" }, { key: "kode", label: "Kode" }, { key: "nama", label: "Mata pelajaran" },
-          { key: "kelompok", label: "Kelompok", sort: (m) => kel(m.kelompok)?.urutan ?? 99, render: (m) => kel(m.kelompok)?.nama ?? "-" },
+          { key: "kelompok", label: "Kelompok bawaan", sort: (m) => kel(m.kelompok)?.urutan ?? 99, render: (m) => kel(m.kelompok)?.nama ?? "-" },
           { key: "jam", label: "JP" },
           { key: "rombelIds", label: "Rombel", render: (m) => m.rombelIds.map((r) => rombelNama(db, r)).join(", ") },
           { key: "guru", label: "Pengampu", render: (m) => [...new Set(Object.values(m.pengampu))].map((g) => guruNama(db, g)).join(", ") || <Badge w="merah">Belum diatur</Badge> },
@@ -356,11 +356,12 @@ export function MapelPage() {
             const m = { ...(v as Mapel), urutan: Number(v.urutan) || 1, jam: Number(v.jam) || 0 };
             m.pengampu = Object.fromEntries(m.rombelIds.map((r) => [r, (v.pengampu ?? {})[r] ?? ""]).filter(([, g]) => g));
             if (baru) d.mapel.push({ ...m, id: uid() }); else d.mapel = d.mapel.map((x) => (x.id === m.id ? m : x));
+            d.strukturMapel.forEach((st) => { if (st.tahunId === year && !m.rombelIds.includes(st.rombelId)) st.kelompok.forEach((g) => { g.mapelIds = g.mapelIds.filter((id) => id !== m.id); }); });
           }, { perm: "kurikulum", log: (baru ? "Tambah" : "Ubah") + " mapel " + v.nama, ok: "Mata pelajaran disimpan." });
         }}
         onDelete={(m) => {
           if (Object.keys(db.nilai).some((key) => key.split("|")[2] === m.id)) return update(() => "Mata pelajaran sudah memiliki nilai. Nonaktifkan saja agar data nilai tetap aman.");
-          update((d) => { d.mapel = d.mapel.filter((x) => x.id !== m.id); d.cp = d.cp.filter((x) => x.mapelId !== m.id); d.tp = d.tp.filter((x) => x.mapelId !== m.id); d.komponen.forEach((c) => (c.mapelIds = c.mapelIds.filter((x) => x !== m.id))); }, { perm: "kurikulum", log: "Hapus mapel " + m.nama, ok: "Mata pelajaran dihapus." });
+          update((d) => { d.mapel = d.mapel.filter((x) => x.id !== m.id); d.strukturMapel.forEach((st) => st.kelompok.forEach((g) => { g.mapelIds = g.mapelIds.filter((id) => id !== m.id); })); d.cp = d.cp.filter((x) => x.mapelId !== m.id); d.tp = d.tp.filter((x) => x.mapelId !== m.id); d.komponen.forEach((c) => (c.mapelIds = c.mapelIds.filter((x) => x !== m.id))); }, { perm: "kurikulum", log: "Hapus mapel " + m.nama, ok: "Mata pelajaran dihapus." });
         }}
       />
       {peng && (

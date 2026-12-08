@@ -10,7 +10,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "erapot-db",
+      "database_name": "e-rapot_db",
       "database_id": "baa4d5aa-b63a-410b-a23e-84f43612f70f"
     }
   ]

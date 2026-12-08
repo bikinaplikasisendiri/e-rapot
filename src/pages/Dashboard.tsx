@@ -39,7 +39,7 @@ export function Dashboard() {
       const v = m.rombelIds.flatMap((r) => siswaMapelRombel(db, m, r)).map((s) => hitungNilai(db, year, sem, m.id, s.id).akhir).filter((x): x is number => x !== null);
       return { label: m.kode, v: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : 0, n: v.length };
     }).filter((x) => x.n > 0);
-    const slotSiswa = aktif.reduce((a, s) => a + mapelSiswa(db, s).length, 0);
+    const slotSiswa = aktif.reduce((a, s) => a + mapelSiswa(db, s, year).length, 0);
     return { aktif, tingkat, slot, isi, perRombel, rapor, dicetak, guruBelum, rataMapel, slotSiswa, pairs };
   }, [db, year, sem]);
   const persen = D.slot ? Math.round((D.isi / D.slot) * 100) : 0;

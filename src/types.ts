@@ -17,6 +17,8 @@ export interface Siswa {
 }
 export interface RiwayatSiswa { id: string; siswaId: string; waktu: string; aksi: string; dari: string; ke: string }
 export interface Kelompok { id: string; nama: string; urutan: number }
+export interface KelompokRombel { id: string; nama: string; urutan: number; mapelIds: string[] }
+export interface StrukturMapelRombel { id: string; tahunId: string; rombelId: string; kelompok: KelompokRombel[] }
 export interface Mapel {
   id: string; kode: string; nama: string; kelompok: string; urutan: number; jam: number; aktif: boolean;
   rombelIds: string[]; pengampu: Record<string, string>; pilihan: boolean; siswaIds: string[];
@@ -60,7 +62,7 @@ export interface Pengaturan {
 export interface DB {
   versi: number; sekolah: Sekolah; tahun: Tahun[]; sem: Sem[]; aktif: { tahunId: string; semester: Semester };
   guru: Guru[]; users: User[]; rombel: Rombel[]; siswa: Siswa[]; riwayatSiswa: RiwayatSiswa[];
-  kelompok: Kelompok[]; mapel: Mapel[]; cp: CP[]; tp: TP[]; kategori: Kategori[]; komponen: Komponen[];
+  kelompok: Kelompok[]; strukturMapel: StrukturMapelRombel[]; mapel: Mapel[]; cp: CP[]; tp: TP[]; kategori: Kategori[]; komponen: Komponen[];
   nilai: Record<string, number>; kunci: Record<string, { oleh: string; waktu: string }>;
   manual: Record<string, Manual>; deskripsi: Record<string, string>;
   hadir: Record<string, Hadir>; ekskul: Ekskul[]; ekskulPeserta: EkskulPeserta[];

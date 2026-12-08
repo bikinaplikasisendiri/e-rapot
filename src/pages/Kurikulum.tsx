@@ -3,46 +3,101 @@ import { useApp } from "../store";
 import { Badge, Btn, BukaFile, Card, Catatan, CrudPage, Modal, PageHead, Sel, Table, Tabs, opsi } from "../components/ui";
 import { CP, Kelompok, Kokurikuler as KokT, Semester, SEMESTERS, TP, faseDari, k, uid } from "../types";
 import { bacaTabel, eksporCSV } from "../lib/io";
-import { guruNama, rombelNama, siswaAktifRombel } from "../lib/calc";
+import { buatStrukturMapelRombel, rombelNama, strukturMapelRombel, siswaAktifRombel } from "../lib/calc";
 
 /* ============ Struktur Kurikulum ============ */
 export function Struktur() {
-  const { db, update, can, go } = useApp();
+  const { db, update, can, go, year, konfirm, simpanSekarang } = useApp();
   const [tab, setTab] = useState("struktur");
-  const [tingkat, setTingkat] = useState("X");
+  const [rombelId, setRombelId] = useState(db.rombel[0]?.id ?? "");
+  const [salinDari, setSalinDari] = useState("");
+  const [seret, setSeret] = useState("");
   const [mp, setMp] = useState(db.mapel.find((m) => m.pilihan)?.id ?? "");
   const boleh = can("kurikulum");
-  const rbT = db.rombel.filter((r) => r.tingkat === tingkat);
-  const mapelT = db.mapel.filter((m) => m.aktif && m.rombelIds.some((r) => rbT.some((x) => x.id === r)));
-  const totalJP = mapelT.filter((m) => !m.pilihan).reduce((a, m) => a + m.jam, 0);
   const pilihan = db.mapel.filter((m) => m.pilihan);
   const mapelPil = db.mapel.find((m) => m.id === mp);
 
   return (
     <div>
       <PageHead judul="Struktur Kurikulum" desk="Struktur disusun berdasarkan KOSP sekolah. Seluruh kelompok dan mata pelajaran dapat diubah." />
-      <Tabs aktif={tab} onChange={setTab} tabs={[{ id: "struktur", label: "Struktur per Kelas" }, { id: "fase", label: "Fase Pembelajaran" }, { id: "kelompok", label: "Kelompok Mapel" }, { id: "mulok", label: "Muatan Lokal & Kekhasan" }, { id: "pilihan", label: "Mapel Pilihan" }]} />
+      <Tabs aktif={tab} onChange={setTab} tabs={[{ id: "struktur", label: "Struktur per Kelas" }, { id: "fase", label: "Fase Pembelajaran" }, { id: "kelompok", label: "Kelompok Bawaan" }, { id: "mulok", label: "Muatan Lokal & Kekhasan" }, { id: "pilihan", label: "Mapel Pilihan" }]} />
       {tab === "struktur" && (
         <div>
-          <div className="mb-3 flex items-end gap-3">
-            <Sel label="Tingkat kelas" value={tingkat} onChange={setTingkat} opsi={["X", "XI", "XII"].map((x) => ({ value: x, label: `Kelas ${x} (Fase ${faseDari(x)})` }))} />
-            <Btn v="ghost" onClick={() => go("m-mapel")}>Kelola mata pelajaran →</Btn>
+          <div className="mb-4 flex flex-wrap items-end gap-3">
+            <Sel label="Rombongan belajar" value={rombelId} onChange={(v) => { setRombelId(v); setSalinDari(""); }} opsi={opsi(db.rombel, (r) => r.id, (r) => `${r.nama} · Kelas ${r.tingkat}`)} />
+            <div className="min-w-56">
+              <Sel label="Salin struktur dari rombel" value={salinDari} onChange={setSalinDari} semua="Pilih rombel sumber" opsi={opsi(db.rombel.filter((r) => r.id !== rombelId), (r) => r.id, (r) => r.nama)} />
+            </div>
+            <Btn v="ghost" disabled={!boleh || !rombelId || !salinDari} onClick={async () => {
+              const sumber = strukturMapelRombel(db, year, salinDari);
+              const mapelTujuan = new Set(db.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId)).map((m) => m.id));
+              if (!(await konfirm(`Salin kelompok dan urutan dari ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}? Mapel yang tidak diikuti rombel tujuan akan dilewati.`))) return;
+              update((d) => {
+                const salinan = { id: `${year}|${rombelId}`, tahunId: year, rombelId, kelompok: sumber.kelompok.map((g) => ({ ...g, mapelIds: g.mapelIds.filter((id) => mapelTujuan.has(id)) })) };
+                const sudah = new Set(salinan.kelompok.flatMap((g) => g.mapelIds));
+                const belum = d.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId) && !sudah.has(m.id));
+                if (belum.length) {
+                  if (!salinan.kelompok.length) salinan.kelompok.push({ id: uid(), nama: "Mata Pelajaran", urutan: 1, mapelIds: [] });
+                  salinan.kelompok[0].mapelIds.push(...belum.map((m) => m.id));
+                }
+                const i = d.strukturMapel.findIndex((x) => x.tahunId === year && x.rombelId === rombelId);
+                if (i >= 0) d.strukturMapel[i] = salinan; else d.strukturMapel.push(salinan);
+              }, { perm: "kurikulum", log: `Salin struktur mapel ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}`, ok: "Struktur rombel berhasil disalin." });
+            }}>Salin struktur</Btn>
           </div>
-          {[...db.kelompok].sort((a, b) => a.urutan - b.urutan).map((kg) => {
-            const rs = mapelT.filter((m) => m.kelompok === kg.id).sort((a, b) => a.urutan - b.urutan);
-            if (!rs.length) return null;
-            return (
-              <Card key={kg.id} className="mb-3" judul={kg.nama}>
-                <Table rows={rs} cols={[
-                  { key: "kode", label: "Kode" }, { key: "nama", label: "Mata pelajaran" }, { key: "jam", label: "JP/minggu" },
-                  { key: "p", label: "Jenis", render: (m) => (m.pilihan ? <Badge w="kuning">Pilihan ({m.siswaIds.length} peserta)</Badge> : <Badge w="biru">Wajib</Badge>) },
-                  { key: "g", label: "Pengampu", render: (m) => [...new Set(rbT.map((r) => m.pengampu[r.id]).filter(Boolean))].map((g) => guruNama(db, g)).join(", ") || "-" },
-                ]} />
+          {!rombelId ? <Catatan>Tambahkan rombel terlebih dahulu pada menu Data Master.</Catatan> : (() => {
+            const st = strukturMapelRombel(db, year, rombelId);
+            const mapelHistoris = new Set(st.kelompok.flatMap((g) => g.mapelIds));
+            const daftarMapel = db.mapel.filter((m) => m.aktif && (m.rombelIds.includes(rombelId) || mapelHistoris.has(m.id)));
+            const byId = new Map(daftarMapel.map((m) => [m.id, m]));
+            const simpanStruktur = (aksi: (x: ReturnType<typeof strukturMapelRombel>) => void, log: string) => {
+              const berhasil = update((d) => {
+                let x = d.strukturMapel.find((z) => z.tahunId === year && z.rombelId === rombelId);
+                if (!x) { x = buatStrukturMapelRombel(d, year, rombelId); d.strukturMapel.push(x); }
+                aksi(x);
+                x.kelompok.sort((a, b) => a.urutan - b.urutan).forEach((g, i) => { g.urutan = i + 1; g.mapelIds = [...new Set(g.mapelIds)].filter((id) => d.mapel.some((m) => m.id === id && m.aktif)); });
+              }, { perm: "kurikulum", log: `${log} ? ${rombelNama(db, rombelId)}` });
+
+              if (berhasil) {
+                void simpanSekarang();
+              }
+            };
+            const pindah = (mapelId: string, targetId: string, index?: number) => simpanStruktur((x) => {
+              x.kelompok.forEach((g) => { g.mapelIds = g.mapelIds.filter((id) => id !== mapelId); });
+              const target = x.kelompok.find((g) => g.id === targetId);
+              if (target) target.mapelIds.splice(index ?? target.mapelIds.length, 0, mapelId);
+            }, "Pindahkan mapel dalam struktur rombel");
+            return <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div><b className="text-navy-900">Struktur {rombelNama(db, rombelId)}</b><p className="text-xs text-slate-500">Tahun pelajaran {db.tahun.find((t) => t.id === year)?.nama ?? year} · {daftarMapel.length} mapel · {daftarMapel.filter((m) => !m.pilihan).reduce((n, m) => n + m.jam, 0)} JP wajib/minggu. Susunan ini tidak mengubah data penilaian.</p></div>
+                <Btn disabled={!boleh} onClick={() => {
+                  const nama = window.prompt("Nama kelompok mata pelajaran baru:");
+                  if (!nama?.trim()) return;
+                  simpanStruktur((x) => x.kelompok.push({ id: uid(), nama: nama.trim(), urutan: x.kelompok.length + 1, mapelIds: [] }), "Tambah kelompok mapel");
+                }}>＋ Tambah kelompok</Btn>
+              </div>
+              {st.kelompok.map((g, gi) => {
+                const items = g.mapelIds.map((id) => byId.get(id)).filter((m): m is NonNullable<typeof m> => !!m);
+                return <Card key={g.id} className="mb-3" judul={`${gi + 1}. ${g.nama}`} aksi={<div className="flex flex-wrap gap-1">
+                  <Btn v="ghost" sm disabled={!boleh || gi === 0} onClick={() => simpanStruktur((x) => { [x.kelompok[gi - 1], x.kelompok[gi]] = [x.kelompok[gi], x.kelompok[gi - 1]]; }, "Ubah urutan kelompok")} title="Naikkan kelompok">↑</Btn>
+                  <Btn v="ghost" sm disabled={!boleh || gi === st.kelompok.length - 1} onClick={() => simpanStruktur((x) => { [x.kelompok[gi + 1], x.kelompok[gi]] = [x.kelompok[gi], x.kelompok[gi + 1]]; }, "Ubah urutan kelompok")} title="Turunkan kelompok">↓</Btn>
+                  <Btn v="ghost" sm disabled={!boleh} onClick={() => { const nama = window.prompt("Ubah nama kelompok:", g.nama); if (nama?.trim()) simpanStruktur((x) => { const target = x.kelompok.find((z) => z.id === g.id); if (target) target.nama = nama.trim(); }, "Ubah nama kelompok"); }}>Ubah nama</Btn>
+                  <Btn v="danger" sm disabled={!boleh || st.kelompok.length <= 1} onClick={async () => { if (!(await konfirm(`Hapus kelompok “${g.nama}”? Mapel di dalamnya akan dipindahkan ke kelompok pertama yang tersisa.` , { bahaya: true }))) return; simpanStruktur((x) => { const tujuan = x.kelompok.find((z) => z.id !== g.id); if (tujuan) tujuan.mapelIds.push(...g.mapelIds); x.kelompok = x.kelompok.filter((z) => z.id !== g.id); }, "Hapus kelompok mapel"); }}>Hapus</Btn>
+                </div>}>
+                  <div className="space-y-2 rounded-lg border border-dashed border-slate-300 p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/mapel-id") || seret; if (id) { pindah(id, g.id); setSeret(""); } }}>
+                    {items.length ? items.map((m, mi) => <div key={m.id} draggable={boleh} onDragStart={(e) => { setSeret(m.id); e.dataTransfer.setData("text/mapel-id", m.id); }} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm" title="Seret ke kelompok lain untuk memindahkan">
+                      <div className="min-w-0"><span className="mr-2 text-slate-400">⠿ {mi + 1}.</span><b>{m.nama}</b><span className="ml-2 text-xs text-slate-500">{m.kode} · {m.jam} JP</span></div>
+                      <div className="flex shrink-0 gap-1"><Btn v="ghost" sm disabled={!boleh || mi === 0} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi - 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi - 1]]; }, "Ubah urutan mapel dalam kelompok")}>↑</Btn><Btn v="ghost" sm disabled={!boleh || mi === items.length - 1} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi + 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi + 1]]; }, "Ubah urutan mapel dalam kelompok")}>↓</Btn></div>
+                    </div>) : <p className="py-3 text-center text-xs text-slate-400">Seret mata pelajaran ke sini untuk menambahkannya ke kelompok ini.</p>}
+                  </div>
+                </Card>;
+              })}
+              <Card judul={`Mapel belum ditempatkan (${daftarMapel.filter((m) => !st.kelompok.some((g) => g.mapelIds.includes(m.id))).length})`}>
+                <div className="flex flex-wrap gap-2">{daftarMapel.filter((m) => !st.kelompok.some((g) => g.mapelIds.includes(m.id))).map((m) => <span key={m.id} draggable={boleh} onDragStart={(e) => { setSeret(m.id); e.dataTransfer.setData("text/mapel-id", m.id); }} className="cursor-grab rounded-lg border bg-white px-3 py-2 text-sm">{m.nama} <span className="text-xs text-slate-400">{m.kode}</span></span>)}{!daftarMapel.some((m) => !st.kelompok.some((g) => g.mapelIds.includes(m.id))) && <p className="text-xs text-slate-400">Semua mapel sudah berada dalam kelompok.</p>}</div>
               </Card>
-            );
-          })}
-          {!mapelT.length && <Catatan>Belum ada mata pelajaran untuk kelas {tingkat}.</Catatan>}
-          <p className="text-sm text-slate-500">Total JP mata pelajaran wajib per minggu: <b>{totalJP}</b></p>
+              {!boleh && <Catatan w="biru">Anda hanya dapat melihat struktur. Perubahan hanya dapat dilakukan Admin atau Waka Kurikulum.</Catatan>}
+            </>;
+          })()}
         </div>
       )}
       {tab === "fase" && (
