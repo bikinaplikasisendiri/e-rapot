@@ -329,20 +329,19 @@ export function MapelPage() {
       <CrudPage<Mapel>
         judul="Data Mata Pelajaran" desk="Struktur mata pelajaran bebas diatur sesuai KOSP. Urutan menentukan urutan pada rapor." label="mata pelajaran"
         rows={urut} boleh={boleh} qAwal={params.q} teks={(m) => m.nama + m.kode} namaEkspor="mata-pelajaran"
-        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", Rombel: m.rombelIds.map((r) => rombelNama(db, r)).join("; ") }))}
+        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", Rombel tahun aktif: db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join("; ") }))}
         baru={() => ({ id: "", kode: "", nama: "", kelompok: db.kelompok[0]?.id ?? "", urutan: db.mapel.length + 1, jam: 2, aktif: true, rombelIds: [], pengampu: {}, pilihan: false, siswaIds: [] })}
         fields={[
           { key: "kode", label: "Kode", wajib: true }, { key: "nama", label: "Nama mata pelajaran", wajib: true },
           { key: "kelompok", label: "Kelompok bawaan (untuk mapel baru/migrasi)", type: "select", wajib: true, opsi: opsi(db.kelompok, (x) => x.id, (x) => x.nama) },
           { key: "urutan", label: "Urutan di rapor", type: "number", min: 1 }, { key: "jam", label: "Alokasi jam pelajaran/minggu", type: "number", min: 0 },
           { key: "aktif", label: "Aktif", type: "checkbox" }, { key: "pilihan", label: "Mata pelajaran pilihan (peserta ditentukan per peserta didik)", type: "checkbox" },
-          { key: "rombelIds", label: "Rombel yang mengikuti", type: "multi", wajib: true, opsi: opsi(db.rombel, (r) => r.id, (r) => r.nama) },
         ]}
         cols={[
           { key: "urutan", label: "No" }, { key: "kode", label: "Kode" }, { key: "nama", label: "Mata pelajaran" },
           { key: "kelompok", label: "Kelompok bawaan", sort: (m) => kel(m.kelompok)?.urutan ?? 99, render: (m) => kel(m.kelompok)?.nama ?? "-" },
           { key: "jam", label: "JP" },
-          { key: "rombelIds", label: "Rombel", render: (m) => m.rombelIds.map((r) => rombelNama(db, r)).join(", ") },
+          { key: "rombelIds", label: "Rombel (tahun aktif)", render: (m) => db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join(", ") || "Belum ditempatkan" },
           { key: "guru", label: "Pengampu", render: (m) => [...new Set(Object.values(m.pengampu))].map((g) => guruNama(db, g)).join(", ") || <Badge w="merah">Belum diatur</Badge> },
           { key: "aktif", label: "Status", render: (m) => <Badge w={m.aktif ? "hijau" : "abu"}>{m.aktif ? "Aktif" : "Nonaktif"}</Badge> },
         ]}
