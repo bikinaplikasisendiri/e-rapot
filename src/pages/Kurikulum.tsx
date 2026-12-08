@@ -177,7 +177,7 @@ export function CpTp({ mode }: { mode: "cp" | "tp" | "atp" }) {
       <CrudPage<CP>
         judul="Capaian Pembelajaran (CP)" desk="Masukkan CP sesuai dokumen kurikulum sekolah. Sistem tidak membuat CP otomatis." label="CP"
         rows={cps} boleh={boleh} teks={(c) => c.teks + c.elemen} filter={filterMapel} qAwal={params.q}
-        baru={() => ({ id: "", mapelId: mid, fase: rombelMapel?.fase ?? "E", elemen: "", teks: "" })}
+        baru={() => ({ id: "", mapelId: mid, fase: "E", elemen: "", teks: "" })}
         fields={[
           { key: "fase", label: "Fase", type: "select", wajib: true, opsi: [{ value: "E", label: "Fase E (Kelas X)" }, { value: "F", label: "Fase F (Kelas XI–XII)" }] },
           { key: "elemen", label: "Elemen/Sub-elemen" }, { key: "teks", label: "Capaian Pembelajaran", type: "textarea", wajib: true },
