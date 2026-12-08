@@ -3,7 +3,7 @@ import { useApp } from "../store";
 import { Btn, BukaFile, Card, Catatan, CrudPage, Field, FormFields, Modal, PageHead, Sel, Table, Badge, opsi } from "../components/ui";
 import { DB, Siswa, Guru, Rombel, Mapel, SEMESTERS, Sem, faseDari, fmtWaktu, k, nowISO, uid } from "../types";
 import { bacaDataURL, bacaTabel, eksporCSV, eksporXLSX, normTanggal, Baris } from "../lib/io";
-import { guruNama, rombelNama } from "../lib/calc";
+import { buatStrukturMapelRombel, guruNama, mapelDalamRombel, rombelNama } from "../lib/calc";
 import { cadangInternal } from "../lib/storage";
 
 /* ============ Identitas Sekolah ============ */
@@ -314,6 +314,7 @@ export function MapelPage() {
   const { db, update, can, params, year } = useApp();
   const [peng, setPeng] = useState<Mapel | null>(null);
   const boleh = can("kurikulum");
+  const rombelPengampu = peng ? db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((m) => m.id === peng.id)) : [];
   const kel = (id: string) => db.kelompok.find((x) => x.id === id);
   const urut = useMemo(() => [...db.mapel].sort((a, b) => (kel(a.kelompok)?.urutan ?? 99) - (kel(b.kelompok)?.urutan ?? 99) || a.urutan - b.urutan), [db.mapel, db.kelompok]); // eslint-disable-line react-hooks/exhaustive-deps
   const geser = (m: Mapel, dir: -1 | 1) => update((d) => {
@@ -328,20 +329,19 @@ export function MapelPage() {
       <CrudPage<Mapel>
         judul="Data Mata Pelajaran" desk="Struktur mata pelajaran bebas diatur sesuai KOSP. Urutan menentukan urutan pada rapor." label="mata pelajaran"
         rows={urut} boleh={boleh} qAwal={params.q} teks={(m) => m.nama + m.kode} namaEkspor="mata-pelajaran"
-        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", Rombel: m.rombelIds.map((r) => rombelNama(db, r)).join("; ") }))}
+        ekspor={(rs) => rs.map((m) => ({ Kode: m.kode, Mapel: m.nama, Kelompok: kel(m.kelompok)?.nama ?? "", Urutan: m.urutan, JP: m.jam, Pilihan: m.pilihan ? "Ya" : "Tidak", "Rombel tahun aktif": db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join("; ") }))}
         baru={() => ({ id: "", kode: "", nama: "", kelompok: db.kelompok[0]?.id ?? "", urutan: db.mapel.length + 1, jam: 2, aktif: true, rombelIds: [], pengampu: {}, pilihan: false, siswaIds: [] })}
         fields={[
           { key: "kode", label: "Kode", wajib: true }, { key: "nama", label: "Nama mata pelajaran", wajib: true },
           { key: "kelompok", label: "Kelompok bawaan (untuk mapel baru/migrasi)", type: "select", wajib: true, opsi: opsi(db.kelompok, (x) => x.id, (x) => x.nama) },
           { key: "urutan", label: "Urutan di rapor", type: "number", min: 1 }, { key: "jam", label: "Alokasi jam pelajaran/minggu", type: "number", min: 0 },
           { key: "aktif", label: "Aktif", type: "checkbox" }, { key: "pilihan", label: "Mata pelajaran pilihan (peserta ditentukan per peserta didik)", type: "checkbox" },
-          { key: "rombelIds", label: "Rombel yang mengikuti", type: "multi", wajib: true, opsi: opsi(db.rombel, (r) => r.id, (r) => r.nama) },
         ]}
         cols={[
           { key: "urutan", label: "No" }, { key: "kode", label: "Kode" }, { key: "nama", label: "Mata pelajaran" },
           { key: "kelompok", label: "Kelompok bawaan", sort: (m) => kel(m.kelompok)?.urutan ?? 99, render: (m) => kel(m.kelompok)?.nama ?? "-" },
           { key: "jam", label: "JP" },
-          { key: "rombelIds", label: "Rombel", render: (m) => m.rombelIds.map((r) => rombelNama(db, r)).join(", ") },
+          { key: "rombelIds", label: "Rombel (tahun aktif)", render: (m) => db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id)).map((r) => r.nama).join(", ") || "Belum ditempatkan" },
           { key: "guru", label: "Pengampu", render: (m) => [...new Set(Object.values(m.pengampu))].map((g) => guruNama(db, g)).join(", ") || <Badge w="merah">Belum diatur</Badge> },
           { key: "aktif", label: "Status", render: (m) => <Badge w={m.aktif ? "hijau" : "abu"}>{m.aktif ? "Aktif" : "Nonaktif"}</Badge> },
         ]}
@@ -354,9 +354,29 @@ export function MapelPage() {
           if (db.mapel.some((m) => m.kode.toLowerCase() === String(v.kode).toLowerCase() && m.id !== v.id)) return "Kode mata pelajaran sudah digunakan.";
           update((d) => {
             const m = { ...(v as Mapel), urutan: Number(v.urutan) || 1, jam: Number(v.jam) || 0 };
-            m.pengampu = Object.fromEntries(m.rombelIds.map((r) => [r, (v.pengampu ?? {})[r] ?? ""]).filter(([, g]) => g));
-            if (baru) d.mapel.push({ ...m, id: uid() }); else d.mapel = d.mapel.map((x) => (x.id === m.id ? m : x));
-            d.strukturMapel.forEach((st) => { if (st.tahunId === year && !m.rombelIds.includes(st.rombelId)) st.kelompok.forEach((g) => { g.mapelIds = g.mapelIds.filter((id) => id !== m.id); }); });
+            const sebelumnya = d.mapel.find((x) => x.id === m.id);
+            m.pengampu = { ...(sebelumnya?.pengampu ?? {}), ...(m.pengampu ?? {}) };
+            for (const rid of m.rombelIds) {
+              if ((v.pengampu ?? {})[rid]) m.pengampu[rid] = (v.pengampu ?? {})[rid];
+            }
+            if (baru) { m.id = uid(); d.mapel.push({ ...m }); } else d.mapel = d.mapel.map((x) => (x.id === m.id ? m : x));
+            // rombelIds dipertahankan sebagai data kompatibilitas; keanggotaan tahun aktif
+            // dikelola melalui Struktur Kurikulum dan tidak dihapus dari sana saat form master disimpan.
+            for (const rid of m.rombelIds) {
+              let st = d.strukturMapel.find((x) => x.tahunId === year && x.rombelId === rid);
+              if (!st) {
+                st = buatStrukturMapelRombel(d, year, rid);
+                d.strukturMapel.push(st);
+              }
+              if (!st.kelompok.some((g) => g.mapelIds.includes(m.id))) {
+                let tujuan = st.kelompok.find((g) => g.id === m.kelompok) ?? st.kelompok[0];
+                if (!tujuan) {
+                  tujuan = { id: m.kelompok || uid(), nama: d.kelompok.find((g) => g.id === m.kelompok)?.nama ?? "Mata Pelajaran", urutan: 1, mapelIds: [] };
+                  st.kelompok.push(tujuan);
+                }
+                tujuan.mapelIds.push(m.id);
+              }
+            }
           }, { perm: "kurikulum", log: (baru ? "Tambah" : "Ubah") + " mapel " + v.nama, ok: "Mata pelajaran disimpan." });
         }}
         onDelete={(m) => {
@@ -366,8 +386,10 @@ export function MapelPage() {
       />
       {peng && (
         <Modal judul={`Guru pengampu — ${peng.nama}`} onClose={() => setPeng(null)} lebar="max-w-lg">
-          {peng.rombelIds.length === 0 && <p className="text-sm text-slate-500">Pilih rombel yang mengikuti mata pelajaran ini terlebih dahulu.</p>}
-          {peng.rombelIds.map((r) => (
+          {rombelPengampu.length === 0 && <p className="text-sm text-slate-500">Tambahkan mata pelajaran ke struktur rombel pada menu Struktur Kurikulum terlebih dahulu.</p>}
+          {rombelPengampu.map((rb) => {
+            const r = rb.id;
+            return (
             <div key={r} className="mb-2 flex items-center gap-3">
               <span className="w-24 text-sm font-medium">{rombelNama(db, r)}</span>
               <select className="inp" value={db.mapel.find((m) => m.id === peng.id)?.pengampu[r] ?? ""} onChange={(e) => update((d) => { const m = d.mapel.find((x) => x.id === peng.id)!; if (e.target.value) m.pengampu[r] = e.target.value; else delete m.pengampu[r]; }, { perm: "kurikulum", log: `Atur pengampu ${peng.nama}`, ok: "Pengampu disimpan." })}>
@@ -375,7 +397,8 @@ export function MapelPage() {
                 {db.guru.filter((g) => g.status === "Aktif").map((g) => <option key={g.id} value={g.id}>{g.nama}</option>)}
               </select>
             </div>
-          ))}
+            );
+          })}
         </Modal>
       )}
     </>

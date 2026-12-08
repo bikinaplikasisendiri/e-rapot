@@ -47,6 +47,7 @@ export function dbKosong(): DB {
       dimensiKarakter: ["Akhlak mulia", "Disiplin", "Tanggung jawab", "Kemandirian", "Gotong royong", "Kepedulian"],
       tempat: "", margin: 15, orientasi: "portrait", nomorHalaman: true, fontPt: 10, tampilLogo: true,
       judul: "RAPOR PESERTA DIDIK", kolomDeskripsi: true, ttdOrtu: true, autoBackup: true, demoDimuat: false,
+      modulCP: true, modulATP: true,
     },
   };
 }

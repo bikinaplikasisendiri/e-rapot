@@ -4,7 +4,7 @@ import { Badge, Btn, BukaFile, Card, Catatan, Modal, PageHead, Sel, Table, Tabs 
 import { useRM, useRombel } from "../components/filters";
 import { DB, fmtWaktu, k } from "../types";
 import { bacaTabel, eksporCSV, eksporXLSX, Baris } from "../lib/io";
-import { buatDeskripsi, hitungNilai, kunciMapel, mapelSiswa, predikatDari, siswaAktifRombel, siswaMapelRombel, tampilNilai } from "../lib/calc";
+import { buatDeskripsi, hitungNilai, kunciMapel, mapelDalamRombel, mapelSiswa, predikatDari, siswaAktifRombel, siswaMapelRombel, tampilNilai } from "../lib/calc";
 
 const terbit = (d: DB, y: string, s: string, siswaId: string) => d.rapor[k(y, s, siswaId)]?.status === "terbit";
 
@@ -256,7 +256,7 @@ export function Olah() {
             if (!(await konfirm(`Kunci nilai SEMUA mata pelajaran yang sudah lengkap pada rombel ${f.rombel?.nama}?`))) return;
             let n = 0, lewat = 0;
             update((d) => {
-              for (const m of d.mapel.filter((x) => x.aktif && x.rombelIds.includes(rid))) {
+              for (const m of mapelDalamRombel(d, year, rid)) {
                 const kk = k(year, sem, m.id, rid);
                 if (d.kunci[kk]) continue;
                 const sis = siswaMapelRombel(d, m, rid);
@@ -389,7 +389,7 @@ export function Rekap() {
   const r = useRombel();
   const kkm = db.pengaturan.kkm, des = db.pengaturan.desimal;
   const siswa = siswaAktifRombel(db, r.rid);
-  const mapels = db.mapel.filter((m) => m.aktif && m.rombelIds.includes(r.rid)).sort((a, b) => a.urutan - b.urutan);
+  const mapels = mapelDalamRombel(db, year, r.rid);
   const matriks = () => siswa.map((s) => {
     const row: Baris = { NIS: s.nis, Nama: s.nama };
     let tot = 0, n = 0;

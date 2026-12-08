@@ -3,7 +3,7 @@ import { useApp, NAMA_ROLE, normalisasi } from "../store";
 import { Badge, Btn, BukaFile, Card, Catatan, CrudPage, Modal, PageHead, Table, opsi } from "../components/ui";
 import { DB, Komponen, Kategori, Role, User, fmtWaktu, k, nowISO, uid } from "../types";
 import { bacaTeks, eksporCSV, eksporXLSX, unduh, Baris } from "../lib/io";
-import { hashPin, hitungNilai, rombelNama, siswaMapelRombel } from "../lib/calc";
+import { hashPin, hitungNilai, mapelDalamRombel, rombelNama, siswaMapelRombel } from "../lib/calc";
 import { cadangInternal, kvGet, lsGet, lsSet, modePenyimpanan } from "../lib/storage";
 
 /* ============ Bobot Penilaian ============ */
@@ -14,7 +14,7 @@ export function BobotPage() {
   const [p, setP] = useState({ skalaMin: db.pengaturan.skalaMin, skalaMax: db.pengaturan.skalaMax, kkm: db.pengaturan.kkm, desimal: db.pengaturan.desimal });
   const [pred, setPred] = useState(db.pengaturan.predikat);
   const total = kat.filter((c) => c.aktif).reduce((a, c) => a + Number(c.bobot || 0), 0);
-  const punya = db.mapel.find((m) => Object.values(m.pengampu).includes(user.guruId ?? "-"));
+  const punya = db.mapel.find((m) => db.rombel.some((r) => mapelDalamRombel(db, db.aktif.tahunId, r.id).some((x) => x.id === m.id) && m.pengampu[r.id] === user.guruId));
   const bolehKomp = user.role === "guru" ? !!punya : can("komponen");
   const simpanBobot = () => {
     if (total !== 100) return toast(`Total bobot kategori aktif harus 100% (sekarang ${total}%).`, "err");
@@ -238,11 +238,11 @@ export function BackupPage() {
   const terakhir = lsGet("lastBackup");
   const nilaiRows = (): Baris[] => {
     const out: Baris[] = [];
-    for (const m of db.mapel) for (const rid of m.rombelIds) for (const s of siswaMapelRombel(db, m, rid)) {
-      for (const sm of ["Ganjil", "Genap"] as const) for (const y of db.tahun) {
+    for (const y of db.tahun) for (const sm of ["Ganjil", "Genap"] as const) for (const rb of db.rombel) {
+      for (const m of mapelDalamRombel(db, y.id, rb.id)) for (const s of siswaMapelRombel(db, m, rb.id)) {
         const h = hitungNilai(db, y.id, sm, m.id, s.id);
         if (h.status === "kosong" && !h.manual) continue;
-        const r: Baris = { "Tahun Pelajaran": y.nama, Semester: sm, Rombel: rombelNama(db, rid), NIS: s.nis, Nama: s.nama, "Mata Pelajaran": m.nama };
+        const r: Baris = { "Tahun Pelajaran": y.nama, Semester: sm, Rombel: rombelNama(db, rb.id), NIS: s.nis, Nama: s.nama, "Mata Pelajaran": m.nama };
         db.komponen.filter((c) => db.nilai[k(y.id, sm, m.id, s.id, c.id)] !== undefined).forEach((c) => { r[c.nama] = db.nilai[k(y.id, sm, m.id, s.id, c.id)]; });
         r["Nilai Akhir"] = h.akhir ?? ""; out.push(r);
       }
@@ -308,6 +308,14 @@ export function AplikasiPage() {
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.autoBackup} onChange={(e) => update((d) => { d.pengaturan.autoBackup = e.target.checked; }, { perm: "pengaturan", log: "Ubah cadangan otomatis" })} /> Cadangan internal otomatis (setiap ±2 menit bila ada perubahan)</label>
           <p className="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-900">Data tersimpan di browser perangkat ini. Menghapus data situs/riwayat browser dapat menghapusnya — selalu lakukan backup JSON berkala.</p>
+        </Card>
+        <Card judul="Modul Kurikulum (CP dan ATP)">
+          <p className="mb-3 text-sm text-slate-600">Super Admin dapat menyembunyikan atau menampilkan menu CP dan ATP. Menonaktifkan modul hanya menyembunyikan fiturnya; data CP, ATP, dan relasi TP tetap disimpan.</p>
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.modulCP} onChange={(e) => update((d) => { d.pengaturan.modulCP = e.target.checked; }, { perm: "pengaturan", log: "Ubah visibilitas modul CP" })} /> Aktifkan menu Capaian Pembelajaran (CP)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.modulATP} onChange={(e) => update((d) => { d.pengaturan.modulATP = e.target.checked; }, { perm: "pengaturan", log: "Ubah visibilitas modul ATP" })} /> Aktifkan menu Alur Tujuan Pembelajaran (ATP)</label>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">TP tetap tersedia sebagai dasar utama penilaian dan rapor.</p>
         </Card>
         <Card judul="Tentang aplikasi" className="lg:col-span-2">
           <p className="text-sm text-slate-600">E-Rapor Digital {db.sekolah.nama} · Kurikulum Merdeka (Fase E & F) · Berjalan offline sepenuhnya di browser, tanpa server. Seluruh pustaka (termasuk pengolah Excel/CSV) dibundel lokal dalam satu berkas <code>index.html</code>.</p>
