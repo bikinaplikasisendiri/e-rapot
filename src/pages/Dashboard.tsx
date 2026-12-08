@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useApp, NAMA_ROLE } from "../store";
 import { Badge, Card, Stat, Table } from "../components/ui";
 import { k } from "../types";
-import { hitungNilai, mapelSiswa, progresMapel, siswaAktifRombel, siswaMapelRombel } from "../lib/calc";
+import { hitungNilai, mapelDalamRombel, mapelSiswa, progresMapel, siswaAktifRombel, siswaMapelRombel } from "../lib/calc";
 import { statusRapor } from "./Rapor";
 
 function Bars({ data, warna = "bg-navy-700", maks, sufiks = "" }: { data: { label: string; v: number }[]; warna?: string; maks?: number; sufiks?: string }) {
@@ -26,7 +26,7 @@ export function Dashboard() {
     const aktif = db.siswa.filter((s) => s.status === "Aktif");
     const tingkat = (t: string) => aktif.filter((s) => db.rombel.find((r) => r.id === s.rombelId)?.tingkat === t).length;
     // progres nilai: setiap pasangan (mapel, rombel)
-    const pairs = db.mapel.filter((m) => m.aktif).flatMap((m) => m.rombelIds.filter((r) => db.rombel.some((x) => x.id === r)).map((r) => ({ m, r, ...progresMapel(db, year, sem, m, r) }))).filter((x) => x.total > 0);
+    const pairs = db.rombel.flatMap((r) => mapelDalamRombel(db, year, r.id).map((m) => ({ m, r: r.id, ...progresMapel(db, year, sem, m, r.id) }))).filter((x) => x.total > 0);
     const slot = pairs.reduce((a, x) => a + x.total, 0), isi = pairs.reduce((a, x) => a + x.lengkap, 0);
     const perRombel = db.rombel.map((r) => { const p = pairs.filter((x) => x.r === r.id); const t = p.reduce((a, x) => a + x.total, 0); const l = p.reduce((a, x) => a + x.lengkap, 0); return { label: r.nama, v: t ? Math.round((l / t) * 100) : 0 }; });
     const rapor = { draft: 0, divalidasi: 0, terbit: 0 }; let dicetak = 0;
@@ -36,7 +36,8 @@ export function Dashboard() {
       return { id: g.id, nama: g.nama, tugas };
     }).filter((x) => x.tugas.length);
     const rataMapel = db.mapel.filter((m) => m.aktif).map((m) => {
-      const v = m.rombelIds.flatMap((r) => siswaMapelRombel(db, m, r)).map((s) => hitungNilai(db, year, sem, m.id, s.id).akhir).filter((x): x is number => x !== null);
+      const rombelMapel = db.rombel.filter((r) => mapelDalamRombel(db, year, r.id).some((x) => x.id === m.id));
+      const v = rombelMapel.flatMap((r) => siswaMapelRombel(db, m, r.id)).map((s) => hitungNilai(db, year, sem, m.id, s.id).akhir).filter((x): x is number => x !== null);
       return { label: m.kode, v: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : 0, n: v.length };
     }).filter((x) => x.n > 0);
     const slotSiswa = aktif.reduce((a, s) => a + mapelSiswa(db, s, year).length, 0);
