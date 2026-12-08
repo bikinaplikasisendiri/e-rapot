@@ -90,7 +90,12 @@ function Shell() {
   const [q, setQ] = useState("");
   const [pin, setPin] = useState(false);
   const menu = useMemo(buatMenu, []);
-  const boleh = (it: Item) => !it.roles || it.roles.includes(user.role);
+  const boleh = (it: Item) => {
+    if (it.roles && !it.roles.includes(user.role)) return false;
+    if (it.id === "k-cp" && !db.pengaturan.modulCP) return false;
+    if (it.id === "k-atp" && !db.pengaturan.modulATP) return false;
+    return true;
+  };
   const aktifItem = menu.flatMap((g) => g.items).find((i) => i.id === page);
   const grupAktif = menu.find((g) => g.items.some((i) => i.id === page));
   useEffect(() => { if (grupAktif) setTerbuka((p) => ({ ...p, [grupAktif.id]: true })); }, [grupAktif]);
