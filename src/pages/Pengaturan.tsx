@@ -4,7 +4,6 @@ import { Badge, Btn, BukaFile, Card, Catatan, CrudPage, Modal, PageHead, Table, 
 import { DB, Komponen, Kategori, Role, User, fmtWaktu, k, nowISO, uid } from "../types";
 import { bacaTeks, eksporCSV, eksporXLSX, unduh, Baris } from "../lib/io";
 import { hashPin, hitungNilai, rombelNama, siswaMapelRombel } from "../lib/calc";
-import { dbDemo, dbKosong, isiNilaiDemo } from "../lib/seed";
 import { cadangInternal, kvGet, lsGet, lsSet, modePenyimpanan } from "../lib/storage";
 
 /* ============ Bobot Penilaian ============ */
@@ -295,7 +294,7 @@ export function BackupPage() {
 
 /* ============ Pengaturan Aplikasi ============ */
 export function AplikasiPage() {
-  const { db, user, update, replaceDB, konfirm, toast, simpan } = useApp();
+  const { db, user, update, toast, simpan } = useApp();
   const [persist, setPersist] = useState<string>("—");
   useEffect(() => { navigator.storage?.persisted?.().then((x) => setPersist(x ? "Aktif" : "Belum")).catch(() => setPersist("Tidak didukung")); }, []);
   return (
@@ -309,24 +308,6 @@ export function AplikasiPage() {
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.autoBackup} onChange={(e) => update((d) => { d.pengaturan.autoBackup = e.target.checked; }, { perm: "pengaturan", log: "Ubah cadangan otomatis" })} /> Cadangan internal otomatis (setiap ±2 menit bila ada perubahan)</label>
           <p className="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-900">Data tersimpan di browser perangkat ini. Menghapus data situs/riwayat browser dapat menghapusnya — selalu lakukan backup JSON berkala.</p>
-        </Card>
-        <Card judul="Data DEMO">
-          <p className="mb-3 text-sm text-slate-600">Data contoh diberi label DEMO dan tidak berisi data peserta didik asli. Nilai contoh hanya dibuat atas permintaan Anda.</p>
-          <div className="flex flex-col items-start gap-2">
-            <Btn v="soft" onClick={async () => { if (await konfirm("Isi nilai contoh DEMO (angka acak deterministik) untuk SELURUH mapel pada periode aktif? Digunakan hanya untuk uji coba; tidak menimpa nilai yang sudah diisi guru pada sel lain.", { yaLabel: "Isi nilai DEMO" })) { update((d) => { isiNilaiDemo(d); }, { perm: "pengaturan", ok: "Nilai contoh DEMO diisi untuk periode aktif." }); } }}>🧪 Isi nilai contoh DEMO (periode aktif)</Btn>
-            <Btn v="ghost" onClick={async () => { if (await konfirm("Ganti seluruh data dengan data master DEMO (tanpa nilai)? Data saat ini akan hilang — cadangan internal dibuat otomatis.", { bahaya: true, yaLabel: "Ganti dengan DEMO" })) { await cadangInternal(db, "sebelum muat DEMO"); replaceDB(dbDemo(), "Muat data DEMO"); toast("Data DEMO dimuat. Silakan masuk kembali bila diminta."); } }}>♻ Muat ulang data master DEMO</Btn>
-            <Btn v="danger" onClick={async () => {
-              if (!(await konfirm("Kosongkan SEMUA data (peserta didik, guru, rombel, mapel, nilai, rapor, dsb.) dan mulai dari nol?\n\nIdentitas sekolah, pengaturan, dan akun Admin dipertahankan. Cadangan internal dibuat otomatis.", { bahaya: true, yaLabel: "Kosongkan data", judul: "Kosongkan data" }))) return;
-              await cadangInternal(db, "sebelum kosongkan data");
-              const baru = dbKosong();
-              baru.sekolah = { ...db.sekolah, kepsek: db.sekolah.kepsek.includes("DEMO") ? "" : db.sekolah.kepsek, waka: db.sekolah.waka.includes("DEMO") ? "" : db.sekolah.waka };
-              baru.pengaturan = { ...db.pengaturan, demoDimuat: false };
-              baru.users = db.users.filter((u) => u.role === "admin");
-              baru.tahun = db.tahun; baru.sem = db.sem; baru.aktif = db.aktif; baru.kategori = db.kategori; baru.kelompok = db.kelompok;
-              baru.komponen = db.komponen;
-              replaceDB(baru, "Kosongkan data (mulai baru)"); toast("Data dikosongkan. Mulai dengan mengisi guru, rombel, mata pelajaran, dan peserta didik.");
-            }}>🗑 Kosongkan semua data (mulai baru)</Btn>
-          </div>
         </Card>
         <Card judul="Tentang aplikasi" className="lg:col-span-2">
           <p className="text-sm text-slate-600">E-Rapor Digital {db.sekolah.nama} · Kurikulum Merdeka (Fase E & F) · Berjalan offline sepenuhnya di browser, tanpa server. Seluruh pustaka (termasuk pengolah Excel/CSV) dibundel lokal dalam satu berkas <code>index.html</code>.</p>
