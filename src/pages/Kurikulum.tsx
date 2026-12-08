@@ -34,12 +34,6 @@ export function Struktur() {
               if (!(await konfirm(`Salin kelompok dan urutan dari ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}? Mapel yang tidak diikuti rombel tujuan akan dilewati.`))) return;
               update((d) => {
                 const salinan = { id: `${year}|${rombelId}`, tahunId: year, rombelId, kelompok: sumber.kelompok.map((g) => ({ ...g, mapelIds: g.mapelIds.filter((id) => mapelTujuan.has(id)) })) };
-                const sudah = new Set(salinan.kelompok.flatMap((g) => g.mapelIds));
-                const belum = d.mapel.filter((m) => m.aktif && !sudah.has(m.id));
-                if (belum.length) {
-                  if (!salinan.kelompok.length) salinan.kelompok.push({ id: uid(), nama: "Mata Pelajaran", urutan: 1, mapelIds: [] });
-                  salinan.kelompok[0].mapelIds.push(...belum.map((m) => m.id));
-                }
                 const i = d.strukturMapel.findIndex((x) => x.tahunId === year && x.rombelId === rombelId);
                 if (i >= 0) d.strukturMapel[i] = salinan; else d.strukturMapel.push(salinan);
               }, { perm: "kurikulum", log: `Salin struktur mapel ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}`, ok: "Struktur rombel berhasil disalin." });
@@ -67,6 +61,9 @@ export function Struktur() {
               const target = x.kelompok.find((g) => g.id === targetId);
               if (target) target.mapelIds.splice(index ?? target.mapelIds.length, 0, mapelId);
             }, "Pindahkan mapel dalam struktur rombel");
+            const keluarkan = (mapelId: string) => simpanStruktur((x) => {
+              x.kelompok.forEach((g) => { g.mapelIds = g.mapelIds.filter((id) => id !== mapelId); });
+            }, "Keluarkan mapel dari struktur rombel");
             return <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div><b className="text-navy-900">Struktur {rombelNama(db, rombelId)}</b><p className="text-xs text-slate-500">Tahun pelajaran {db.tahun.find((t) => t.id === year)?.nama ?? year} · {daftarMapel.length} mapel · {daftarMapel.filter((m) => !m.pilihan).reduce((n, m) => n + m.jam, 0)} JP wajib/minggu. Susunan ini tidak mengubah data penilaian.</p></div>
@@ -87,7 +84,7 @@ export function Struktur() {
                   <div className="space-y-2 rounded-lg border border-dashed border-slate-300 p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/mapel-id") || seret; if (id) { pindah(id, g.id); setSeret(""); } }}>
                     {items.length ? items.map((m, mi) => <div key={m.id} draggable={boleh} onDragStart={(e) => { setSeret(m.id); e.dataTransfer.setData("text/mapel-id", m.id); }} className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm" title="Seret ke kelompok lain untuk memindahkan">
                       <div className="min-w-0"><span className="mr-2 text-slate-400">⠿ {mi + 1}.</span><b>{m.nama}</b><span className="ml-2 text-xs text-slate-500">{m.kode} · {m.jam} JP</span></div>
-                      <div className="flex shrink-0 gap-1"><Btn v="ghost" sm disabled={!boleh || mi === 0} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi - 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi - 1]]; }, "Ubah urutan mapel dalam kelompok")}>↑</Btn><Btn v="ghost" sm disabled={!boleh || mi === items.length - 1} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi + 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi + 1]]; }, "Ubah urutan mapel dalam kelompok")}>↓</Btn></div>
+                      <div className="flex shrink-0 gap-1"><Btn v="ghost" sm disabled={!boleh || mi === 0} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi - 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi - 1]]; }, "Ubah urutan mapel dalam kelompok")}>↑</Btn><Btn v="ghost" sm disabled={!boleh || mi === items.length - 1} onClick={() => simpanStruktur((x) => { const z = x.kelompok.find((q) => q.id === g.id)!; [z.mapelIds[mi + 1], z.mapelIds[mi]] = [z.mapelIds[mi], z.mapelIds[mi + 1]]; }, "Ubah urutan mapel dalam kelompok")}>↓</Btn><Btn v="ghost" sm disabled={!boleh} onClick={() => keluarkan(m.id)}>Keluarkan</Btn></div>
                     </div>) : <p className="py-3 text-center text-xs text-slate-400">Seret mata pelajaran ke sini untuk menambahkannya ke kelompok ini.</p>}
                   </div>
                 </Card>;
