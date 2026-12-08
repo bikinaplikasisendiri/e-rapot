@@ -58,6 +58,7 @@ export interface Pengaturan {
   skalaMin: number; skalaMax: number; kkm: number; desimal: number; predikat: Predikat[]; dimensiKarakter: string[];
   tempat: string; margin: number; orientasi: "portrait" | "landscape"; nomorHalaman: boolean; fontPt: number;
   tampilLogo: boolean; judul: string; kolomDeskripsi: boolean; ttdOrtu: boolean; autoBackup: boolean; demoDimuat: boolean;
+  modulCP: boolean; modulATP: boolean;
 }
 export interface DB {
   versi: number; sekolah: Sekolah; tahun: Tahun[]; sem: Sem[]; aktif: { tahunId: string; semester: Semester };
