@@ -3,7 +3,7 @@ import { useApp, NAMA_ROLE, normalisasi } from "../store";
 import { Badge, Btn, BukaFile, Card, Catatan, CrudPage, Modal, PageHead, Table, opsi } from "../components/ui";
 import { DB, Komponen, Kategori, Role, User, fmtWaktu, k, nowISO, uid } from "../types";
 import { bacaTeks, eksporCSV, eksporXLSX, unduh, Baris } from "../lib/io";
-import { hashPin, hitungNilai, rombelNama, siswaMapelRombel } from "../lib/calc";
+import { hashPin, hitungNilai, mapelDalamRombel, rombelNama, siswaMapelRombel } from "../lib/calc";
 import { cadangInternal, kvGet, lsGet, lsSet, modePenyimpanan } from "../lib/storage";
 
 /* ============ Bobot Penilaian ============ */
@@ -238,11 +238,11 @@ export function BackupPage() {
   const terakhir = lsGet("lastBackup");
   const nilaiRows = (): Baris[] => {
     const out: Baris[] = [];
-    for (const m of db.mapel) for (const rid of m.rombelIds) for (const s of siswaMapelRombel(db, m, rid)) {
-      for (const sm of ["Ganjil", "Genap"] as const) for (const y of db.tahun) {
+    for (const y of db.tahun) for (const sm of ["Ganjil", "Genap"] as const) for (const rb of db.rombel) {
+      for (const m of mapelDalamRombel(db, y.id, rb.id)) for (const s of siswaMapelRombel(db, m, rb.id)) {
         const h = hitungNilai(db, y.id, sm, m.id, s.id);
         if (h.status === "kosong" && !h.manual) continue;
-        const r: Baris = { "Tahun Pelajaran": y.nama, Semester: sm, Rombel: rombelNama(db, rid), NIS: s.nis, Nama: s.nama, "Mata Pelajaran": m.nama };
+        const r: Baris = { "Tahun Pelajaran": y.nama, Semester: sm, Rombel: rombelNama(db, rb.id), NIS: s.nis, Nama: s.nama, "Mata Pelajaran": m.nama };
         db.komponen.filter((c) => db.nilai[k(y.id, sm, m.id, s.id, c.id)] !== undefined).forEach((c) => { r[c.nama] = db.nilai[k(y.id, sm, m.id, s.id, c.id)]; });
         r["Nilai Akhir"] = h.akhir ?? ""; out.push(r);
       }
