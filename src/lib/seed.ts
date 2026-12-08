@@ -22,7 +22,7 @@ export function dbKosong(): DB {
       { id: "kl3", nama: "Muatan Lokal", urutan: 3 },
       { id: "kl4", nama: "Kekhasan Sekolah / Pendidikan Keislaman", urutan: 4 },
     ],
-    mapel: [], cp: [], tp: [],
+    strukturMapel: [], mapel: [], cp: [], tp: [],
     kategori: [
       { id: "formatif", nama: "Formatif", bobot: 30, aktif: true },
       { id: "sumatif", nama: "Sumatif", bobot: 70, aktif: true },

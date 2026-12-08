@@ -46,27 +46,36 @@ async function simpanLokal(key: string, s: string): Promise<boolean> {
 }
 
 export async function kvGet<T>(key: string): Promise<T | undefined> {
-  // 1. Coba ambil data terbaru dari Cloudflare D1 terlebih dahulu
+  // 1. Coba Cloudflare D1, tetapi hanya terima respons JSON yang valid.
   try {
     const res = await fetch(`/api/sync?key=${encodeURIComponent(key)}`, {
       cache: "no-store",
     });
-    if (res.ok) {
+
+    const contentType = res.headers.get("content-type") ?? "";
+
+    if (res.ok && contentType.includes("application/json")) {
       const text = await res.text();
-      if (text && text !== "null") {
+
+      if (text.trim() === "null") {
         modePenyimpanan = "Cloudflare D1";
-        await simpanLokal(key, text); // Perbarui cache lokal
-        return JSON.parse(text) as T;
+        return undefined;
       }
-      // Jika D1 terhubung tapi datanya masih kosong (belum pernah diisi)
-      modePenyimpanan = "Cloudflare D1";
-      return undefined;
+
+      if (text.trim()) {
+        const data = JSON.parse(text) as T;
+
+        // Cache hanya setelah JSON berhasil dibaca.
+        await simpanLokal(key, text);
+        modePenyimpanan = "Cloudflare D1";
+        return data;
+      }
     }
   } catch {
-    /* Jika offline atau gagal konek D1, fallback ke penyimpanan lokal di bawah */
+    // API tidak tersedia atau respons tidak valid: lanjut ke penyimpanan lokal.
   }
 
-  // 2. Cadangan lokal (IndexedDB -> LocalStorage -> Memori)
+  // 2. Cadangan lokal: IndexedDB.
   const db = await buka();
   if (db) {
     try {
@@ -75,46 +84,70 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       });
+
       if (v !== undefined) {
+        const data = JSON.parse(v) as T;
         modePenyimpanan = "IndexedDB";
-        return JSON.parse(v) as T;
+        return data;
       }
-    } catch { /* lanjut ke cadangan */ }
+    } catch {
+      // Lanjut ke LocalStorage.
+    }
   }
+
+  // 3. Cadangan LocalStorage.
   try {
     const v = localStorage.getItem(NAMA + ":" + key);
     if (v) {
+      const data = JSON.parse(v) as T;
       modePenyimpanan = "LocalStorage";
-      return JSON.parse(v) as T;
+      return data;
     }
-  } catch { /* abaikan */ }
+  } catch {
+    // Lanjut ke memori.
+  }
+
+  // 4. Cadangan memori sementara.
   const m = mem.get(key);
   if (m) {
-    modePenyimpanan = "Memori sementara";
-    return JSON.parse(m) as T;
+    try {
+      const data = JSON.parse(m) as T;
+      modePenyimpanan = "Memori sementara";
+      return data;
+    } catch {
+      // Tidak ada data valid.
+    }
   }
+
   return undefined;
 }
 
 export async function kvSet(key: string, val: unknown): Promise<boolean> {
   const s = JSON.stringify(val);
 
-  // Simpan salinan lokal terlebih dahulu agar respons cepat
+  // Simpan lokal terlebih dahulu.
   const lokalOk = await simpanLokal(key, s);
 
-  // Kirim dan simpan permanen ke Cloudflare D1
+  // Cloudflare hanya dianggap berhasil jika mengembalikan JSON konfirmasi.
   try {
     const res = await fetch(`/api/sync?key=${encodeURIComponent(key)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: s,
     });
-    if (res.ok) {
-      modePenyimpanan = "Cloudflare D1";
-      return true;
+
+    const contentType = res.headers.get("content-type") ?? "";
+
+    if (res.ok && contentType.includes("application/json")) {
+      const hasil = await res.json() as { ok?: boolean };
+
+      if (hasil.ok === true) {
+        modePenyimpanan = "Cloudflare D1";
+        return true;
+      }
     }
   } catch {
-    /* Gagal konek D1, gunakan status lokal */
+    // API tidak tersedia: gunakan hasil penyimpanan lokal.
   }
 
   modePenyimpanan = lokalOk ? "IndexedDB" : "Memori sementara";

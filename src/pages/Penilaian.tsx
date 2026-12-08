@@ -394,7 +394,7 @@ export function Rekap() {
     const row: Baris = { NIS: s.nis, Nama: s.nama };
     let tot = 0, n = 0;
     mapels.forEach((m) => {
-      if (!mapelSiswa(db, s).some((x) => x.id === m.id)) { row[m.kode] = ""; return; }
+      if (!mapelSiswa(db, s, year).some((x) => x.id === m.id)) { row[m.kode] = ""; return; }
       const v = hitungNilai(db, year, sem, m.id, s.id).akhir;
       row[m.kode] = v ?? "";
       if (v !== null) { tot += v; n++; }
@@ -417,10 +417,10 @@ export function Rekap() {
         <Table ukuran={100} rows={siswa} cols={[
           { key: "nama", label: "Nama", render: (s) => <span className="whitespace-nowrap">{s.nama}</span> },
           ...mapels.map((m) => ({ key: m.id, label: m.kode, render: (s: typeof siswa[0]) => {
-            if (!mapelSiswa(db, s).some((x) => x.id === m.id)) return <span className="text-slate-300">·</span>;
+            if (!mapelSiswa(db, s, year).some((x) => x.id === m.id)) return <span className="text-slate-300">·</span>;
             const v = hitungNilai(db, year, sem, m.id, s.id).akhir; return <span className={v !== null && v < kkm ? "font-bold text-red-600" : ""}>{tampilNilai(v, des)}</span>;
           } })),
-          { key: "avg", label: "Rata-rata", render: (s) => { const vs = mapelSiswa(db, s).map((m) => hitungNilai(db, year, sem, m.id, s.id).akhir).filter((x): x is number => x !== null); return <b>{vs.length ? tampilNilai(vs.reduce((a, b) => a + b, 0) / vs.length, 1) : "-"}</b>; } },
+          { key: "avg", label: "Rata-rata", render: (s) => { const vs = mapelSiswa(db, s, year).map((m) => hitungNilai(db, year, sem, m.id, s.id).akhir).filter((x): x is number => x !== null); return <b>{vs.length ? tampilNilai(vs.reduce((a, b) => a + b, 0) / vs.length, 1) : "-"}</b>; } },
         ]} />
       ) : (
         <Table ukuran={100} rows={stat} cols={[

@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DB, Role, Semester, User, uid, nowISO } from "./types";
 import { dbDemo, dbKosong } from "./lib/seed";
-import { hashPin } from "./lib/calc";
+import { buatStrukturMapelRombel, hashPin } from "./lib/calc";
 import { kvGet, kvSet, lsGet, lsSet, ssGet, ssSet, modePenyimpanan } from "./lib/storage";
 
 export type Perm =
@@ -60,7 +60,15 @@ export const useApp = () => {
 
 export function normalisasi(raw: Partial<DB>): DB {
   const base = dbKosong();
-  return { ...base, ...raw, pengaturan: { ...base.pengaturan, ...(raw.pengaturan ?? {}) }, sekolah: { ...base.sekolah, ...(raw.sekolah ?? {}) } } as DB;
+  const db = { ...base, ...raw, pengaturan: { ...base.pengaturan, ...(raw.pengaturan ?? {}) }, sekolah: { ...base.sekolah, ...(raw.sekolah ?? {}) } } as DB;
+  db.strukturMapel = Array.isArray(raw.strukturMapel) ? raw.strukturMapel : [];
+  // Migrasi aman: data lama dibentuk menjadi struktur awal per rombel dan tahun.
+  for (const tahun of db.tahun) for (const rombel of db.rombel) {
+    if (!db.strukturMapel.some((x) => x.tahunId === tahun.id && x.rombelId === rombel.id)) {
+      db.strukturMapel.push(buatStrukturMapelRombel(db, tahun.id, rombel.id));
+    }
+  }
+  return db;
 }
 
 export function Provider({ children }: { children: ReactNode }) {
@@ -84,7 +92,7 @@ export function Provider({ children }: { children: ReactNode }) {
       const d = s ? normalisasi(s) : dbDemo();
       dbRef.current = d; setDb(d);
       setYear(d.aktif.tahunId); setSem(d.aktif.semester);
-      if (!s) await kvSet("db", d);
+      if (!s || d.strukturMapel.length !== (s.strukturMapel?.length ?? 0)) await kvSet("db", d);
     })();
   }, []);
 

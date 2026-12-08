@@ -1,4 +1,4 @@
-import { DB, Komponen, Mapel, Semester, Siswa, Snap, TP, k, faseDari } from "../types";
+import { DB, Komponen, Mapel, Semester, Siswa, Snap, StrukturMapelRombel, TP, k, faseDari, uid } from "../types";
 
 // Hash PIN sederhana (cyrb53) + garam. Untuk aplikasi offline satu perangkat.
 export function hashPin(pin: string): string {
@@ -60,11 +60,63 @@ export function predikatDari(db: DB, n: number | null) {
   return p ? { huruf: p.huruf, ket: p.ket } : { huruf: "-", ket: "" };
 }
 
-export function mapelSiswa(db: DB, siswa: Siswa): Mapel[] {
-  const kel = new Map(db.kelompok.map((x) => [x.id, x.urutan]));
+export function buatStrukturMapelRombel(db: DB, tahunId: string, rombelId: string): StrukturMapelRombel {
+  const kelompok = [...db.kelompok].sort((a, b) => a.urutan - b.urutan).map((kg) => ({
+    id: kg.id, nama: kg.nama, urutan: kg.urutan,
+    mapelIds: db.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId) && m.kelompok === kg.id).sort((a, b) => a.urutan - b.urutan).map((m) => m.id),
+  }));
+  const tanpaKelompok = db.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId) && !kelompok.some((kg) => kg.mapelIds.includes(m.id)));
+  if (tanpaKelompok.length) {
+    if (!kelompok.length) kelompok.push({ id: uid(), nama: "Mata Pelajaran", urutan: 1, mapelIds: [] });
+    kelompok[0].mapelIds.push(...tanpaKelompok.sort((a, b) => a.urutan - b.urutan).map((m) => m.id));
+  }
+  return { id: `${tahunId}|${rombelId}`, tahunId, rombelId, kelompok };
+}
+
+export function strukturMapelRombel(db: DB, tahunId: string, rombelId: string): StrukturMapelRombel {
+  const tersimpan = db.strukturMapel?.find((x) => x.tahunId === tahunId && x.rombelId === rombelId);
+  const struktur = tersimpan ? structuredClone(tersimpan) : buatStrukturMapelRombel(db, tahunId, rombelId);
+
+  // Pertahankan susunan historis yang tersimpan, tetapi bersihkan referensi mapel
+  // yang sudah tidak aktif dan cegah satu mapel muncul di lebih dari satu kelompok.
+  const mapelAktif = new Set(db.mapel.filter((m) => m.aktif).map((m) => m.id));
+  const sudah = new Set<string>();
+  struktur.kelompok = (Array.isArray(struktur.kelompok) ? struktur.kelompok : [])
+    .sort((a, b) => a.urutan - b.urutan)
+    .map((kelompok, index) => {
+      const mapelIds = (Array.isArray(kelompok.mapelIds) ? kelompok.mapelIds : [])
+        .filter((id) => mapelAktif.has(id) && !sudah.has(id));
+      mapelIds.forEach((id) => sudah.add(id));
+      return { ...kelompok, urutan: index + 1, mapelIds };
+    });
+
+  // Mapel baru/baru ditugaskan ke rombel tetap dimasukkan ke struktur.
+  // Untuk struktur tahun sebelumnya, mapel yang sudah tersimpan tetap dipertahankan
+  // meskipun penugasan rombel saat ini telah berubah.
+  const tambahan = db.mapel
+    .filter((m) => m.aktif && m.rombelIds.includes(rombelId) && !sudah.has(m.id))
+    .sort((a, b) => a.urutan - b.urutan);
+  if (tambahan.length) {
+    let tujuan = struktur.kelompok.find((x) => x.id === tambahan[0].kelompok) ?? struktur.kelompok[0];
+    if (!tujuan) {
+      tujuan = { id: uid(), nama: "Mata Pelajaran", urutan: 1, mapelIds: [] };
+      struktur.kelompok.push(tujuan);
+    }
+    tujuan.mapelIds.push(...tambahan.map((m) => m.id));
+  }
+  return struktur;
+}
+
+export function mapelSiswa(db: DB, siswa: Siswa, tahunId = db.aktif.tahunId): Mapel[] {
+  const struktur = strukturMapelRombel(db, tahunId, siswa.rombelId);
+  const posisi = new Map<string, [number, number]>();
+  struktur.kelompok.forEach((kg, i) => kg.mapelIds.forEach((id, j) => posisi.set(id, [i, j])));
   return db.mapel
-    .filter((m) => m.aktif && m.rombelIds.includes(siswa.rombelId) && (!m.pilihan || m.siswaIds.includes(siswa.id)))
-    .sort((a, b) => (kel.get(a.kelompok) ?? 99) - (kel.get(b.kelompok) ?? 99) || a.urutan - b.urutan);
+    .filter((m) => m.aktif && posisi.has(m.id) && (!m.pilihan || m.siswaIds.includes(siswa.id)))
+    .sort((a, b) => {
+      const pa = posisi.get(a.id) ?? [999, a.urutan], pb = posisi.get(b.id) ?? [999, b.urutan];
+      return pa[0] - pb[0] || pa[1] - pb[1] || a.urutan - b.urutan;
+    });
 }
 export const siswaAktifRombel = (db: DB, rombelId: string) =>
   db.siswa.filter((s) => s.rombelId === rombelId && s.status === "Aktif").sort((a, b) => a.nama.localeCompare(b.nama));
@@ -133,7 +185,7 @@ export function progresMapel(db: DB, y: string, s: string, mapel: Mapel, rombelI
 export function cekKelengkapan(db: DB, y: string, s: Semester, siswa: Siswa): string[] {
   const out: string[] = [];
   if (siswa.status !== "Aktif") out.push("Status peserta didik tidak aktif");
-  const ms = mapelSiswa(db, siswa);
+  const ms = mapelSiswa(db, siswa, y);
   if (!ms.length) out.push("Belum ada mata pelajaran untuk rombel ini");
   for (const m of ms) {
     const h = hitungNilai(db, y, s, m.id, siswa.id);
@@ -153,13 +205,13 @@ export function bangunRapor(db: DB, y: string, s: Semester, siswaId: string): Sn
   if (!siswa) return null;
   const rb = db.rombel.find((r) => r.id === siswa.rombelId);
   const wali = db.guru.find((g) => g.id === rb?.waliId);
-  const kel = [...db.kelompok].sort((a, b) => a.urutan - b.urutan);
+  const struktur = strukturMapelRombel(db, y, siswa.rombelId);
   let no = 0;
-  const ms = mapelSiswa(db, siswa);
-  const kelompok = kel
+  const ms = mapelSiswa(db, siswa, y);
+  const kelompok = struktur.kelompok
     .map((kg) => ({
       nama: kg.nama,
-      items: ms.filter((m) => m.kelompok === kg.id).map((m) => {
+      items: kg.mapelIds.map((id) => ms.find((m) => m.id === id)).filter((m): m is Mapel => !!m).map((m) => {
         const n = hitungNilai(db, y, s, m.id, siswa.id).akhir;
         const desk = db.deskripsi[k(y, s, m.id, siswa.id)] ?? buatDeskripsi(db, y, s, m, siswa).teks;
         no += 1;
