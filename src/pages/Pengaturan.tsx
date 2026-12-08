@@ -309,6 +309,14 @@ export function AplikasiPage() {
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.autoBackup} onChange={(e) => update((d) => { d.pengaturan.autoBackup = e.target.checked; }, { perm: "pengaturan", log: "Ubah cadangan otomatis" })} /> Cadangan internal otomatis (setiap ±2 menit bila ada perubahan)</label>
           <p className="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-900">Data tersimpan di browser perangkat ini. Menghapus data situs/riwayat browser dapat menghapusnya — selalu lakukan backup JSON berkala.</p>
         </Card>
+        <Card judul="Modul Kurikulum (CP dan ATP)">
+          <p className="mb-3 text-sm text-slate-600">Super Admin dapat menyembunyikan atau menampilkan menu CP dan ATP. Menonaktifkan modul hanya menyembunyikan fiturnya; data CP, ATP, dan relasi TP tetap disimpan.</p>
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.modulCP} onChange={(e) => update((d) => { d.pengaturan.modulCP = e.target.checked; }, { perm: "pengaturan", log: "Ubah visibilitas modul CP" })} /> Aktifkan menu Capaian Pembelajaran (CP)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={db.pengaturan.modulATP} onChange={(e) => update((d) => { d.pengaturan.modulATP = e.target.checked; }, { perm: "pengaturan", log: "Ubah visibilitas modul ATP" })} /> Aktifkan menu Alur Tujuan Pembelajaran (ATP)</label>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">TP tetap tersedia sebagai dasar utama penilaian dan rapor.</p>
+        </Card>
         <Card judul="Tentang aplikasi" className="lg:col-span-2">
           <p className="text-sm text-slate-600">E-Rapor Digital {db.sekolah.nama} · Kurikulum Merdeka (Fase E & F) · Berjalan offline sepenuhnya di browser, tanpa server. Seluruh pustaka (termasuk pengolah Excel/CSV) dibundel lokal dalam satu berkas <code>index.html</code>.</p>
         </Card>
