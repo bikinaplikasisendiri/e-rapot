@@ -14,7 +14,7 @@ export function BobotPage() {
   const [p, setP] = useState({ skalaMin: db.pengaturan.skalaMin, skalaMax: db.pengaturan.skalaMax, kkm: db.pengaturan.kkm, desimal: db.pengaturan.desimal });
   const [pred, setPred] = useState(db.pengaturan.predikat);
   const total = kat.filter((c) => c.aktif).reduce((a, c) => a + Number(c.bobot || 0), 0);
-  const punya = db.mapel.find((m) => Object.values(m.pengampu).includes(user.guruId ?? "-"));
+  const punya = db.mapel.find((m) => db.rombel.some((r) => mapelDalamRombel(db, db.aktif.tahunId, r.id).some((x) => x.id === m.id) && m.pengampu[r.id] === user.guruId));
   const bolehKomp = user.role === "guru" ? !!punya : can("komponen");
   const simpanBobot = () => {
     if (total !== 100) return toast(`Total bobot kategori aktif harus 100% (sekarang ${total}%).`, "err");
