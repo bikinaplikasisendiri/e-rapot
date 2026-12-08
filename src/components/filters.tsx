@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../store";
 import { Sel, opsi } from "./ui";
 import { Mapel, Rombel } from "../types";
+import { mapelDalamRombel } from "../lib/calc";
 
 // Pilihan rombel; bawaan: rombel yang diwalikan/diajar oleh guru yang masuk.
 export function useRombel() {
@@ -21,11 +22,11 @@ export function useRombel() {
 }
 
 export function useRM() {
-  const { db, user } = useApp();
+  const { db, user, year } = useApp();
   const r = useRombel();
   const daftar: Mapel[] = useMemo(
-    () => db.mapel.filter((m) => m.aktif && m.rombelIds.includes(r.rid)).sort((a, b) => a.urutan - b.urutan),
-    [db.mapel, r.rid]
+    () => mapelDalamRombel(db, year, r.rid),
+    [db, year, r.rid]
   );
   const [mid, setMid] = useState("");
   useEffect(() => {
