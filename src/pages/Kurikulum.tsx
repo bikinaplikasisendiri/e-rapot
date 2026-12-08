@@ -30,12 +30,12 @@ export function Struktur() {
             </div>
             <Btn v="ghost" disabled={!boleh || !rombelId || !salinDari} onClick={async () => {
               const sumber = strukturMapelRombel(db, year, salinDari);
-              const mapelTujuan = new Set(db.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId)).map((m) => m.id));
+              const mapelTujuan = new Set(db.mapel.filter((m) => m.aktif).map((m) => m.id));
               if (!(await konfirm(`Salin kelompok dan urutan dari ${rombelNama(db, salinDari)} ke ${rombelNama(db, rombelId)}? Mapel yang tidak diikuti rombel tujuan akan dilewati.`))) return;
               update((d) => {
                 const salinan = { id: `${year}|${rombelId}`, tahunId: year, rombelId, kelompok: sumber.kelompok.map((g) => ({ ...g, mapelIds: g.mapelIds.filter((id) => mapelTujuan.has(id)) })) };
                 const sudah = new Set(salinan.kelompok.flatMap((g) => g.mapelIds));
-                const belum = d.mapel.filter((m) => m.aktif && m.rombelIds.includes(rombelId) && !sudah.has(m.id));
+                const belum = d.mapel.filter((m) => m.aktif && !sudah.has(m.id));
                 if (belum.length) {
                   if (!salinan.kelompok.length) salinan.kelompok.push({ id: uid(), nama: "Mata Pelajaran", urutan: 1, mapelIds: [] });
                   salinan.kelompok[0].mapelIds.push(...belum.map((m) => m.id));
@@ -48,7 +48,7 @@ export function Struktur() {
           {!rombelId ? <Catatan>Tambahkan rombel terlebih dahulu pada menu Data Master.</Catatan> : (() => {
             const st = strukturMapelRombel(db, year, rombelId);
             const mapelHistoris = new Set(st.kelompok.flatMap((g) => g.mapelIds));
-            const daftarMapel = db.mapel.filter((m) => m.aktif && (m.rombelIds.includes(rombelId) || mapelHistoris.has(m.id)));
+            const daftarMapel = db.mapel.filter((m) => m.aktif || mapelHistoris.has(m.id));
             const byId = new Map(daftarMapel.map((m) => [m.id, m]));
             const simpanStruktur = (aksi: (x: ReturnType<typeof strukturMapelRombel>) => void, log: string) => {
               const berhasil = update((d) => {
