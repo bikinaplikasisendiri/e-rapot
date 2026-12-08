@@ -87,7 +87,13 @@ export function Provider({ children }: { children: ReactNode }) {
     let aktif = true;
 
     (async () => {
-      const hasil = await kvGetD1<Partial<DB>>("db");
+      let hasil = await kvGetD1<Partial<DB>>("db");
+
+      for (let percobaan = 1; hasil.status === "gagal" && percobaan < 3; percobaan++) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        if (!aktif) return;
+        hasil = await kvGetD1<Partial<DB>>("db");
+      }
 
       if (!aktif) return;
 
@@ -248,21 +254,19 @@ export function Provider({ children }: { children: ReactNode }) {
   const go = useCallback((p: string, pr: Record<string, string> = {}) => { setPage(p); setParams(pr); window.scrollTo?.(0, 0); }, []);
 
   const logout = useCallback(() => { setUserId(null); ssSet("user", null); setPage("dashboard"); }, []);
-  if (!db) return (
+  if (!db) return muatError ? (
     <div className="flex min-h-screen items-center justify-center bg-navy-900 p-6 text-white">
       <div className="w-full max-w-xl rounded-xl border border-white/20 bg-white/10 p-6">
         <h1 className="mb-3 text-xl font-bold">Database E-Rapor belum tersedia</h1>
-        <p className="whitespace-pre-line text-sm leading-6 text-white/90">
-          {muatError ?? "Sedang memuat database sekolah..."}
-        </p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900"
-        >
+        <p className="whitespace-pre-line text-sm leading-6 text-white/90">{muatError}</p>
+        <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900">
           Coba lagi
         </button>
       </div>
+    </div>
+  ) : (
+    <div className="flex min-h-screen items-center justify-center bg-navy-900">
+      <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-white" />
     </div>
   );
 
