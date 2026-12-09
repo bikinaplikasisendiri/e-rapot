@@ -51,7 +51,7 @@ export function Struktur() {
                 let x = d.strukturMapel.find((z) => z.tahunId === year && z.rombelId === rombelId);
                 if (!x) { x = buatStrukturMapelRombel(d, year, rombelId); d.strukturMapel.push(x); }
                 aksi(x);
-                x.kelompok.sort((a, b) => a.urutan - b.urutan).forEach((g, i) => { g.urutan = i + 1; g.mapelIds = [...new Set(g.mapelIds)].filter((id) => d.mapel.some((m) => m.id === id && m.aktif)); });
+                x.kelompok.sort((a, b) => a.urutan - b.urutan).forEach((g, i) => { g.urutan = i + 1; g.mapelIds = [...new Set(g.mapelIds)].filter((id) => d.mapel.some((m) => m.id === id)); });
               }, { perm: "kurikulum", log: `${log} ? ${rombelNama(db, rombelId)}` });
 
               if (berhasil) {

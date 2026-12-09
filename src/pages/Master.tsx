@@ -459,7 +459,8 @@ export function TahunPage() {
         <Card key={t.id} className="mb-4" judul={`Tahun Pelajaran ${t.nama}${t.id === db.aktif.tahunId ? " (aktif)" : ""}`} aksi={boleh && (
           <Btn v="danger" sm onClick={async () => {
             if (t.id === db.aktif.tahunId) return toast("Tahun pelajaran aktif tidak dapat dihapus.", "err");
-            if (Object.keys(db.nilai).some((x) => x.startsWith(t.id + "|")) || Object.keys(db.hadir).some((x) => x.startsWith(t.id + "|"))) return toast("Tahun pelajaran ini sudah memiliki data nilai/kehadiran dan tidak dapat dihapus.", "err");
+            const adaDataTahun = [db.nilai, db.kunci, db.manual, db.deskripsi, db.hadir, db.catatan, db.karakter, db.keputusan, db.rapor].some((obj) => Object.keys(obj).some((key) => key.startsWith(t.id + "|"))) || db.riwayatRapor.some((x) => x.tahunId === t.id) || db.strukturMapel.some((x) => x.tahunId === t.id) || db.kokurikuler.some((x) => x.tahunId === t.id) || db.ekskulPeserta.some((x) => x.tahunId === t.id) || db.prestasi.some((x) => x.tahunId === t.id);
+            if (adaDataTahun) return toast("Tahun pelajaran ini masih memiliki data atau arsip historis sehingga tidak dapat dihapus.", "err");
             if (await konfirm(`Hapus tahun pelajaran ${t.nama}?`, { bahaya: true, yaLabel: "Hapus" })) update((d) => { d.tahun = d.tahun.filter((x) => x.id !== t.id); d.sem = d.sem.filter((x) => x.tahunId !== t.id); }, { perm: "master", log: "Hapus tahun " + t.nama, ok: "Tahun pelajaran dihapus." });
           }}>Hapus</Btn>
         )}>

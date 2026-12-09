@@ -77,15 +77,15 @@ export function strukturMapelRombel(db: DB, tahunId: string, rombelId: string): 
   const tersimpan = db.strukturMapel?.find((x) => x.tahunId === tahunId && x.rombelId === rombelId);
   const struktur = tersimpan ? structuredClone(tersimpan) : buatStrukturMapelRombel(db, tahunId, rombelId);
 
-  // Pertahankan susunan historis yang tersimpan, tetapi bersihkan referensi mapel
-  // yang sudah tidak aktif dan cegah satu mapel muncul di lebih dari satu kelompok.
-  const mapelAktif = new Set(db.mapel.filter((m) => m.aktif).map((m) => m.id));
+  // Pertahankan referensi mapel historis yang masih terdaftar,
+  // dan cegah satu mapel muncul di lebih dari satu kelompok.
+  const mapelTerdaftar = new Set(db.mapel.map((m) => m.id));
   const sudah = new Set<string>();
   struktur.kelompok = (Array.isArray(struktur.kelompok) ? struktur.kelompok : [])
     .sort((a, b) => a.urutan - b.urutan)
     .map((kelompok, index) => {
       const mapelIds = (Array.isArray(kelompok.mapelIds) ? kelompok.mapelIds : [])
-        .filter((id) => mapelAktif.has(id) && !sudah.has(id));
+        .filter((id) => mapelTerdaftar.has(id) && !sudah.has(id));
       mapelIds.forEach((id) => sudah.add(id));
       return { ...kelompok, urutan: index + 1, mapelIds };
     });
