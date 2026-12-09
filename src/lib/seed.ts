@@ -45,7 +45,7 @@ export function dbKosong(): DB {
       skalaMin: 0, skalaMax: 100, kkm: 75, desimal: 0,
       predikat: [{ min: 90, huruf: "A", ket: "Sangat Baik" }, { min: 80, huruf: "B", ket: "Baik" }, { min: 70, huruf: "C", ket: "Cukup" }, { min: 0, huruf: "D", ket: "Perlu Bimbingan" }],
       dimensiKarakter: ["Akhlak mulia", "Disiplin", "Tanggung jawab", "Kemandirian", "Gotong royong", "Kepedulian"],
-      tempat: "", margin: 15, orientasi: "portrait", nomorHalaman: true, fontPt: 10, tampilLogo: true,
+      tempat: "", margin: 15, ukuranKertas: "A4", orientasi: "portrait", nomorHalaman: true, fontPt: 10, tampilLogo: true,
       judul: "RAPOR PESERTA DIDIK", kolomDeskripsi: true, ttdOrtu: true, autoBackup: true, demoDimuat: false,
       modulCP: true, modulATP: true,
     },
@@ -151,7 +151,7 @@ export function isiNilaiDemo(d: DB) {
     if (!d.hadir[k(y, s, sis.id)]) d.hadir[k(y, s, sis.id)] = { sakit: Math.floor(rnd() * 4), izin: Math.floor(rnd() * 3), alpa: Math.floor(rnd() * 2) };
     if (!d.catatan[k(y, s, sis.id)]) d.catatan[k(y, s, sis.id)] = {
       sikap: "DEMO: bersikap santun dan menghormati guru serta teman.", disiplin: "", tanggungJawab: "", kemandirian: "", partisipasi: "",
-      belajar: "DEMO: perlu terus menjaga semangat belajar.", prestasi: "", perlu: "", saran: "",
+      belajar: "DEMO: perlu terus menjaga semangat belajar.", prestasi: "", perlu: "", saran: "", tanggapanOrtu: "",
     };
     if (!d.karakter[k(y, s, sis.id)]) d.karakter[k(y, s, sis.id)] = Object.fromEntries(d.pengaturan.dimensiKarakter.map((x) => [x, ["Baik", "Sangat Baik", "Cukup"][Math.floor(rnd() * 3)]]));
     if (rnd() < 0.5 && !d.ekskulPeserta.some((e) => e.siswaId === sis.id && e.tahunId === y && e.semester === s)) d.ekskulPeserta.push({ id: uid(), siswaId: sis.id, ekskulId: d.ekskul[Math.floor(rnd() * d.ekskul.length)]?.id ?? "", tahunId: y, semester: s, predikat: "Baik", catatan: "", status: "Aktif" });

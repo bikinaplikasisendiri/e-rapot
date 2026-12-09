@@ -36,7 +36,7 @@ export interface Ekskul { id: string; nama: string; pembina: string; deskripsi: 
 export interface EkskulPeserta { id: string; siswaId: string; ekskulId: string; tahunId: string; semester: Semester; predikat: string; catatan: string; status: string }
 export interface CatatanWali {
   sikap: string; disiplin: string; tanggungJawab: string; kemandirian: string; partisipasi: string;
-  belajar: string; prestasi: string; perlu: string; saran: string;
+  belajar: string; prestasi: string; perlu: string; saran: string; tanggapanOrtu: string;
 }
 export interface Prestasi { id: string; siswaId: string; tahunId: string; semester: Semester; nama: string; tingkat: string; keterangan: string }
 export interface Kokurikuler { id: string; nama: string; tema: string; tujuan: string; dimensi: string; deskripsi: string; pembimbing: string; rombelIds: string[]; tahunId: string; semester: Semester }
@@ -56,7 +56,7 @@ export interface Audit { id: string; waktu: string; user: string; aksi: string; 
 export interface Predikat { min: number; huruf: string; ket: string }
 export interface Pengaturan {
   skalaMin: number; skalaMax: number; kkm: number; desimal: number; predikat: Predikat[]; dimensiKarakter: string[];
-  tempat: string; margin: number; orientasi: "portrait" | "landscape"; nomorHalaman: boolean; fontPt: number;
+  tempat: string; margin: number; ukuranKertas: "A4" | "F4" | "Legal" | "Letter"; orientasi: "portrait" | "landscape"; nomorHalaman: boolean; fontPt: number;
   tampilLogo: boolean; judul: string; kolomDeskripsi: boolean; ttdOrtu: boolean; autoBackup: boolean; demoDimuat: boolean;
   modulCP: boolean; modulATP: boolean;
 }

@@ -114,7 +114,14 @@ export function FormatPage() {
           <label className="text-sm font-medium">Judul rapor<input className="inp mt-0.5" disabled={!boleh} value={p.judul} onChange={(e) => setP({ ...p, judul: e.target.value })} /></label>
           <label className="text-sm font-medium">Tempat penerbitan (kosong = kota sekolah)<input className="inp mt-0.5" disabled={!boleh} value={p.tempat} onChange={(e) => setP({ ...p, tempat: e.target.value })} /></label>
           <label className="text-sm font-medium">Margin halaman (mm)<input className="inp mt-0.5" type="number" min={5} max={40} disabled={!boleh} value={p.margin} onChange={(e) => setP({ ...p, margin: Number(e.target.value) })} /></label>
-          <label className="text-sm font-medium">Ukuran huruf (pt)<input className="inp mt-0.5" type="number" min={8} max={14} disabled={!boleh} value={p.fontPt} onChange={(e) => setP({ ...p, fontPt: Number(e.target.value) })} /></label>
+          <label className="text-sm font-medium">Ukuran huruf (pt)<input className="inp mt-0.5" type="number" min={8} max={14} disabled={!boleh} value={p.fontPt} onChange={(e) => setP({ ...p, fontPt: Number(e.target.value) })} /></label>          <label className="text-sm font-medium">Ukuran kertas
+            <select className="inp mt-0.5" disabled={!boleh} value={p.ukuranKertas ?? "A4"} onChange={(e) => setP({ ...p, ukuranKertas: e.target.value as "A4" | "F4" | "Legal" | "Letter" })}>
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="F4">F4 / Folio (210 × 330 mm)</option>
+              <option value="Legal">Legal (216 × 356 mm)</option>
+              <option value="Letter">Letter (216 × 279 mm)</option>
+            </select>
+          </label>
           <label className="text-sm font-medium">Orientasi kertas A4
             <select className="inp mt-0.5" disabled={!boleh} value={p.orientasi} onChange={(e) => setP({ ...p, orientasi: e.target.value as "portrait" | "landscape" })}><option value="portrait">Potret (portrait)</option><option value="landscape">Lanskap (landscape)</option></select></label>
           <div className="space-y-2 pt-1">{cb("nomorHalaman", "Tampilkan nomor halaman")}{cb("tampilLogo", "Tampilkan logo sekolah")}{cb("kolomDeskripsi", "Tampilkan kolom capaian pembelajaran")}{cb("ttdOrtu", "Tampilkan kolom tanda tangan orang tua/wali")}</div>

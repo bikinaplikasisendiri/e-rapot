@@ -49,7 +49,7 @@ export function Panduan() {
         <ol>
           <li>Wali kelas mengisi <b>Kehadiran</b>, <b>Ekstrakurikuler</b>, <b>Catatan Wali Kelas</b> (termasuk keputusan kenaikan kelas untuk Semester Genap), <b>Karakter</b>, dan <b>Prestasi</b>. Admin mengisi kokurikuler pada Kurikulum › Kegiatan Kokurikuler.</li>
           <li>Buka <b>Status Validasi Rapor</b>: periksa daftar kelengkapan, lalu <b>Validasi</b> (wali kelas/Waka). Kepala Sekolah/Admin menekan <b>Terbitkan</b> → rapor dikunci dan salinan arsip dibuat.</li>
-          <li><b>Pratinjau & Cetak Rapor</b>: pilih peserta didik, periksa 4 halaman A4 (identitas, hasil belajar, kegiatan & perkembangan, pengesahan), lalu <b>Cetak / Simpan PDF</b>. Pada dialog cetak pilih “Simpan sebagai PDF”; matikan opsi “Header dan footer” agar bersih.</li>
+          <li><b>Pratinjau & Cetak Rapor</b>: pilih peserta didik, periksa pratinjau rapor. Sampul dicetak tersendiri, sedangkan isi dan pengesahan mengalir otomatis sesuai panjang data dan dapat terdiri atas beberapa halaman. Ukuran kertas dapat dipilih (A4, F4, Legal, atau Letter), lalu <b>Cetak / Simpan PDF</b>. Pada dialog cetak pilih “Simpan sebagai PDF”; matikan opsi “Header dan footer” agar bersih.</li>
           <li><b>Cetak Rapor Massal</b>: satu rombel atau semua rombel sekaligus.</li>
           <li><b>Arsip Rapor</b>: lihat dan cetak ulang rapor terbit per tahun/semester; unduh arsip JSON. Margin, orientasi, huruf, dan nomor halaman diatur di <b>Pengaturan › Format Rapor</b>.</li>
           <li>Membuka kembali rapor terbit hanya oleh Kepala Sekolah/Admin dan tercatat di Riwayat.</li>
@@ -64,7 +64,7 @@ export function Panduan() {
           <li>Memindahkan data ke komputer lain: backup di komputer lama → buka aplikasi di komputer baru → restore.</li>
         </ol>
       </Bagian>
-      <Card className="mt-4"><p className="text-sm text-slate-600">Catatan: nomor halaman pada rapor dicetak sebagai penanda di akhir setiap halaman (“Halaman n dari 4”). Bila tabel hasil belajar sangat panjang dan berlanjut ke lembar tambahan, penanda ditempatkan pada akhir bagian.</p></Card>
+      <Card className="mt-4"><p className="text-sm text-slate-600">Catatan: jumlah halaman rapor menyesuaikan panjang isi, tabel, dan catatan. Tabel panjang dapat berlanjut ke halaman berikutnya. Pengesahan mengikuti akhir isi rapor dan dapat berpindah ke halaman berikutnya bila ruang tidak mencukupi. Atur ukuran kertas, orientasi, margin, dan huruf pada Pengaturan › Format Rapor.</p></Card>
     </div>
   );
 }

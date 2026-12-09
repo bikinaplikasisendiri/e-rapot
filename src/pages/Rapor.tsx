@@ -89,7 +89,7 @@ export function Pratinjau() {
   const scope = { rombelId: r.rid };
   return (
     <div>
-      <PageHead judul="Pratinjau & Cetak Rapor" desk="Pratinjau 4 halaman A4. Gunakan “Cetak / Simpan PDF” lalu pilih printer atau “Simpan sebagai PDF”. Margin dan orientasi diatur di Pengaturan › Format Rapor." />
+      <PageHead judul="Pratinjau & Cetak Rapor" desk="Pratinjau rapor dengan jumlah halaman otomatis mengikuti isi. Sampul dicetak tersendiri. Gunakan “Cetak / Simpan PDF” lalu pilih “Simpan sebagai PDF”. Ukuran kertas, margin, dan orientasi diatur di Pengaturan › Format Rapor." />
       <div className="no-print mb-3 flex flex-wrap items-end gap-3">
         {r.ui}
         <Sel label="Peserta didik" value={aktif?.id ?? ""} onChange={setSid} opsi={opsi(siswa, (s) => s.id, (s) => s.nama)} className="min-w-64" />

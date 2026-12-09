@@ -157,9 +157,9 @@ export function EkskulPage() {
 const FIELD_CATATAN: { key: keyof CatatanWali; label: string }[] = [
   { key: "sikap", label: "Sikap dan karakter" }, { key: "disiplin", label: "Kedisiplinan" }, { key: "tanggungJawab", label: "Tanggung jawab" },
   { key: "kemandirian", label: "Kemandirian" }, { key: "partisipasi", label: "Partisipasi" }, { key: "belajar", label: "Perkembangan belajar" },
-  { key: "prestasi", label: "Prestasi" }, { key: "perlu", label: "Hal yang perlu ditingkatkan" }, { key: "saran", label: "Saran pengembangan" },
+  { key: "prestasi", label: "Prestasi" }, { key: "perlu", label: "Hal yang perlu ditingkatkan" }, { key: "saran", label: "Saran pengembangan" }, { key: "tanggapanOrtu", label: "Tanggapan Orang Tua/Wali" },
 ];
-const KOSONG: CatatanWali = { sikap: "", disiplin: "", tanggungJawab: "", kemandirian: "", partisipasi: "", belajar: "", prestasi: "", perlu: "", saran: "" };
+const KOSONG: CatatanWali = { sikap: "", disiplin: "", tanggungJawab: "", kemandirian: "", partisipasi: "", belajar: "", prestasi: "", perlu: "", saran: "", tanggapanOrtu: "" };
 
 export function CatatanPage() {
   const { db, year, sem } = useApp();
